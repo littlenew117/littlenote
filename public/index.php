@@ -138,10 +138,7 @@ headersSecure();
           </button>
           <button id="open-mcp-top-btn" type="button" class="btn-ghost" data-i18n="btn_mcp_agents">MCP &amp; Agents</button>
           <button id="refresh-btn" type="button" class="btn-ghost" data-i18n="btn_refresh" data-i18n-title="btn_refresh_title" title="Refresh latest data">Refresh</button>
-          <div id="member-switcher" class="member-switcher">
-            <button id="active-member-pill" type="button" class="member-pill" aria-haspopup="menu" aria-expanded="false" data-i18n-title="active_member_title" title="Active posting identity"></button>
-            <div id="member-switcher-menu" class="member-switcher-menu hidden" role="menu"></div>
-          </div>
+          <div id="active-member-pill" class="member-pill" data-i18n-title="active_member_title" title="Active posting identity"></div>
         </div>
       </header>
 
@@ -397,10 +394,10 @@ headersSecure();
           <span class="field-label mb-0" data-i18n="agents_list_heading">Team &amp; AI Agents</span>
           <button id="toggle-inactive-members-btn" type="button" class="chip-toggle hidden"></button>
         </div>
-        <button id="open-add-agent-btn" type="button" class="btn-lime btn-sm" data-i18n="btn_add_member">+ Add Member</button>
+        <button id="open-add-agent-btn" type="button" class="btn-lime btn-sm" data-i18n="btn_add_agent">+ Add Agent</button>
       </div>
 
-      <!-- Inline Add / Edit Member Form -->
+      <!-- Inline Add / Edit Agent Form -->
       <form id="agent-form" class="agent-form-card hidden">
         <div class="agent-form-head">
           <div class="agent-preview-group">
@@ -412,16 +409,9 @@ headersSecure();
           </div>
           <button id="close-agent-form-btn" type="button" class="icon-close" aria-label="Close">×</button>
         </div>
-        <div id="agent-kind-group" class="field-group">
-          <span class="field-label" data-i18n="agent_kind_label">Member Type</span>
-          <div class="kind-segment" role="radiogroup" aria-label="Member type">
-            <button type="button" class="kind-segment-btn is-active" data-member-kind="agent" role="radio" aria-checked="true" data-i18n="kind_agent">AI Agent</button>
-            <button type="button" class="kind-segment-btn" data-member-kind="human" role="radio" aria-checked="false" data-i18n="kind_human">Human</button>
-          </div>
-        </div>
         <div class="form-row-2">
           <div class="field-group">
-            <label id="agent-name-label" class="field-label" for="agent-name-input" data-i18n="agent_name_label">Agent Name *</label>
+            <label class="field-label" for="agent-name-input" data-i18n="agent_name_label">Agent Name *</label>
             <input id="agent-name-input" type="text" maxlength="60" required data-i18n-placeholder="agent_name_placeholder" placeholder="e.g. DeepSeek, Cursor, Grok">
           </div>
           <div class="field-group">
@@ -433,7 +423,7 @@ headersSecure();
           <label class="field-label" for="agent-id-input" data-i18n="agent_id_label">Member ID (slug, optional)</label>
           <input id="agent-id-input" type="text" maxlength="32" data-i18n-placeholder="agent_id_placeholder" placeholder="Auto-generated from name (e.g. deepseek)">
         </div>
-        <div id="agent-provider-group" class="field-group">
+        <div class="field-group">
           <span class="field-label" data-i18n="agent_provider_label">Avatar &amp; Provider</span>
           <div id="agent-provider-pills" class="provider-pills" role="radiogroup" aria-label="AI provider"></div>
         </div>
@@ -441,7 +431,7 @@ headersSecure();
         <div class="modal-footer">
           <div class="modal-footer-right">
             <button id="cancel-agent-form-btn" type="button" class="btn-ghost" data-i18n="btn_cancel">Cancel</button>
-            <button id="save-agent-btn" type="submit" class="btn-primary" data-i18n="btn_save_member">Save Member</button>
+            <button id="save-agent-btn" type="submit" class="btn-primary" data-i18n="btn_save_agent">Save Agent</button>
           </div>
         </div>
       </form>

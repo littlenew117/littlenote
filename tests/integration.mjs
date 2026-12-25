@@ -263,28 +263,6 @@ try {
   }, mcpToken);
   assert.equal(agentPost.isError, false);
   assert.equal(agentPost.payload.message.author_id, 'deepseek-coder');
-
-  // 3b. Lightweight small-team human teammate creation & posting
-  const addHuman = await webApi(jar, csrf, 'member_create', {
-    name: 'Maya',
-    role: 'Product Design',
-    kind: 'human',
-  });
-  assert.equal(addHuman.status, 200);
-  assert.equal(addHuman.data.member.id, 'maya');
-  assert.equal(addHuman.data.member.kind, 'human');
-  assert.equal(addHuman.data.member.avatar, '');
-
-  const humanPost = await webApi(jar, csrf, 'message_post', {
-    member_id: 'maya',
-    body: 'Reviewed onboarding flow and updated copy.',
-    project_id: sampleProj.id,
-    client_request_id: 'maya_post_req_001',
-  });
-  assert.equal(humanPost.status, 200);
-  assert.equal(humanPost.data.message.author_id, 'maya');
-  assert.equal(humanPost.data.message.author.kind, 'human');
-  assert.equal(humanPost.data.message.author.name, 'Maya');
   assert.equal(agentPost.payload.message.author.avatar, 'assets/avatars/deepseek.svg');
 
   // Deactivating an agent removes it from tools/list and blocks MCP writes
