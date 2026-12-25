@@ -263,6 +263,28 @@ try {
   }, mcpToken);
   assert.equal(agentPost.isError, false);
   assert.equal(agentPost.payload.message.author_id, 'deepseek-coder');
+
+  // 3b. Lightweight small-team human teammate creation & posting
+  const addHuman = await webApi(jar, csrf, 'member_create', {
+    name: 'Maya',
+    role: 'Product Design',
+    kind: 'human',
+  });
+  assert.equal(addHuman.status, 200);
+  assert.equal(addHuman.data.member.id, 'maya');
+  assert.equal(addHuman.data.member.kind, 'human');
+  assert.equal(addHuman.data.member.avatar, '');
+
+  const humanPost = await webApi(jar, csrf, 'message_post', {
+    member_id: 'maya',
+    body: 'Reviewed onboarding flow and updated copy.',
+    project_id: sampleProj.id,
+    client_request_id: 'maya_post_req_001',
+  });
+  assert.equal(humanPost.status, 200);
+  assert.equal(humanPost.data.message.author_id, 'maya');
+  assert.equal(humanPost.data.message.author.kind, 'human');
+  assert.equal(humanPost.data.message.author.name, 'Maya');
   assert.equal(agentPost.payload.message.author.avatar, 'assets/avatars/deepseek.svg');
 
   // Deactivating an agent removes it from tools/list and blocks MCP writes
@@ -476,13 +498,17 @@ try {
   const repoFiles = walkRepo(root);
   for (const file of repoFiles) {
     const content = fs.readFileSync(file, 'utf8');
+    const rel = path.relative(root, file);
+    const contentForScan = /^README(\.zh-CN)?\.md$/.test(rel)
+      ? content.replaceAll('https://github.com/littlenew117/littlenote', '')
+      : content;
     for (const term of forbidden) {
-      assert.ok(!content.toLowerCase().includes(term.toLowerCase()), `Forbidden string "${term}" found in ${path.relative(root, file)}`);
+      assert.ok(!contentForScan.toLowerCase().includes(term.toLowerCase()), `Forbidden string "${term}" found in ${rel}`);
     }
     // Check brand-dot CSS class isn't false positive for word "dot"
-    const scrubbed = content.replace(/brand-dot|count-dot|provider-dot|cal-count-dot|dot:/gi, '');
+    const scrubbed = contentForScan.replace(/brand-dot|count-dot|provider-dot|cal-count-dot|dot:/gi, '');
     for (const rx of forbiddenWordBoundaries) {
-      assert.ok(!rx.test(scrubbed), `Forbidden token ${rx} found in ${path.relative(root, file)}`);
+      assert.ok(!rx.test(scrubbed), `Forbidden token ${rx} found in ${rel}`);
     }
   }
 

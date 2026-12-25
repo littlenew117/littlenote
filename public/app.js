@@ -159,8 +159,8 @@
       toast_archived: 'Project archived',
       toast_restored: 'Project restored',
       toast_loaded_latest: 'Loaded latest card version',
-      members_modal_title: 'MCP & Agents',
-      members_modal_sub: 'Add AI agents dynamically and copy a ready-to-paste MCP setup prompt in one click.',
+      members_modal_title: 'Team & MCP',
+      members_modal_sub: 'Add human teammates or AI agents dynamically, and copy a ready-to-paste MCP setup prompt in one click.',
       mcp_endpoint_label: 'MCP Streamable HTTP Endpoint',
       mcp_token_label: 'Workspace Bearer Token',
       btn_reveal: 'Reveal',
@@ -168,25 +168,40 @@
       agents_list_heading: 'Team & AI Agents',
       show_inactive_members: 'Show Deactivated ({n})',
       hide_inactive_members: 'Hide Deactivated ({n})',
+      btn_add_member: '+ Add Member',
       btn_add_agent: '+ Add Agent',
+      agent_kind_label: 'Member Type',
+      kind_agent: 'AI Agent',
+      kind_human: 'Human',
       agent_form_add_title: 'Add AI Agent',
+      human_form_add_title: 'Add Human Teammate',
       agent_form_edit_title: 'Edit Member · {name}',
       agent_form_sub: 'Icon auto-matches as you type. Active agents appear in MCP immediately.',
+      human_form_sub: 'Human teammates share the workspace password and can switch to their own identity in the top bar.',
       agent_name_label: 'Agent Name *',
+      human_name_label: 'Name *',
       agent_name_placeholder: 'e.g. DeepSeek, Cursor, Grok',
+      human_name_placeholder: 'e.g. Maya, Sam',
       agent_role_label: 'Role (optional)',
       agent_role_placeholder: 'e.g. Frontend & QA',
+      human_role_placeholder: 'e.g. Design, Product, Engineering',
       agent_id_label: 'Member ID (slug, optional)',
       agent_id_placeholder: 'Auto-generated from name (e.g. deepseek)',
+      human_id_placeholder: 'Auto-generated from name (e.g. maya)',
       agent_provider_label: 'Avatar & Provider',
+      btn_save_member: 'Save Member',
       btn_save_agent: 'Save Agent',
       btn_copy_ai_prompt: 'Copy for your AI',
       btn_copy_id_link: 'Identity Link',
       btn_deactivate: 'Deactivate',
       btn_reactivate: 'Reactivate',
       badge_owner: 'Owner',
+      badge_human: 'Human',
       badge_inactive: 'Inactive',
+      switcher_heading: 'Switch identity',
+      toast_switched_identity: 'Posting as {name}',
       toast_agent_added: 'Added {name} (now live in MCP)',
+      toast_member_added: 'Added teammate {name}',
       toast_agent_updated: 'Updated {name}',
       toast_copied_prompt: 'Copied AI setup prompt for {name}',
       toast_copied_url: 'Copied MCP URL',
@@ -381,8 +396,8 @@
       toast_archived: '已归档项目',
       toast_restored: '已恢复项目',
       toast_loaded_latest: '已加载最新卡片版本',
-      members_modal_title: 'MCP 与 Agent 接入',
-      members_modal_sub: '随时新增 AI Agent，一键复制包含地址、Token 与协作规则的接入提示词。',
+      members_modal_title: '团队成员与 MCP',
+      members_modal_sub: '随时新增人类成员或 AI Agent，AI 成员支持一键复制包含地址、Token 与协作规则的接入提示词。',
       mcp_endpoint_label: '远程 MCP 地址',
       mcp_token_label: '工作区 Bearer Token',
       btn_reveal: '显示',
@@ -390,25 +405,40 @@
       agents_list_heading: '团队成员与 AI Agent',
       show_inactive_members: '显示已停用 ({n})',
       hide_inactive_members: '隐藏已停用 ({n})',
+      btn_add_member: '+ 添加成员',
       btn_add_agent: '+ 添加 Agent',
+      agent_kind_label: '成员类型',
+      kind_agent: 'AI Agent',
+      kind_human: '人类成员',
       agent_form_add_title: '添加 AI Agent',
+      human_form_add_title: '添加人类成员',
       agent_form_edit_title: '编辑成员 · {name}',
       agent_form_sub: '输入名称时自动匹配图标，保存后立即在 MCP 工具中生效。',
+      human_form_sub: '人类成员共用工作区密码，可在页面右上角切换为自己的身份发言与编辑卡片。',
       agent_name_label: 'Agent 名称 *',
+      human_name_label: '成员名称 *',
       agent_name_placeholder: '例如：DeepSeek、Cursor、Grok',
+      human_name_placeholder: '例如：小明、Maya',
       agent_role_label: '职责（可选）',
       agent_role_placeholder: '例如：前端开发与测试',
+      human_role_placeholder: '例如：产品、设计、研发',
       agent_id_label: '成员 ID（英文标识，可选）',
       agent_id_placeholder: '留空则按名称自动生成（如 deepseek）',
+      human_id_placeholder: '留空则按名称自动生成（如 maya）',
       agent_provider_label: '图标与模型品牌',
+      btn_save_member: '保存成员',
       btn_save_agent: '保存 Agent',
       btn_copy_ai_prompt: '一键复制给 AI',
       btn_copy_id_link: '身份链接',
       btn_deactivate: '停用',
       btn_reactivate: '重新启用',
       badge_owner: '主理人',
+      badge_human: '人类',
       badge_inactive: '已停用',
+      switcher_heading: '切换当前身份',
+      toast_switched_identity: '当前身份已切换为 {name}',
       toast_agent_added: '已添加 {name}（MCP 已即时生效）',
+      toast_member_added: '已添加团队成员 {name}',
       toast_agent_updated: '已更新 {name}',
       toast_copied_prompt: '已复制 {name} 的 AI 接入提示词',
       toast_copied_url: '已复制 MCP 地址',
@@ -481,6 +511,7 @@
     tokenRevealed: false,
     showInactiveMembers: false,
     editingAgentId: null,
+    agentFormKind: 'agent',
     agentFormProvider: 'custom',
     agentProviderManual: false,
     projects: [],
@@ -831,12 +862,37 @@
     document.title = `${state.workspaceName} · ${t('page_title_suffix')}`;
   }
 
+  function closeMemberSwitcher() {
+    const menu = $('member-switcher-menu');
+    const pill = $('active-member-pill');
+    if (menu) menu.classList.add('hidden');
+    if (pill) pill.setAttribute('aria-expanded', 'false');
+  }
+
+  function switchActiveHuman(memberId) {
+    const target = state.membersById[memberId];
+    if (!target || !target.active) return;
+    state.activeMemberId = target.id;
+    state.urlAgentParam = '';
+    try {
+      localStorage.setItem('littlenote_actor_id', target.id);
+    } catch {}
+    closeMemberSwitcher();
+    renderActiveMember();
+    showToast(t('toast_switched_identity', { name: target.name }));
+  }
+
   function renderActiveMember() {
     const m = state.membersById[state.activeMemberId] || state.members[0];
     if (!m) return;
 
+    const activeHumans = state.members.filter((item) => item.active && item.kind === 'human');
+    const canSwitch = activeHumans.length >= 2 || (activeHumans.length >= 1 && m.kind !== 'human');
+
     const pill = $('active-member-pill');
     pill.innerHTML = '';
+    pill.classList.toggle('is-interactive', canSwitch);
+    pill.disabled = !canSwitch;
     pill.appendChild(createAvatarEl(m, 'sm'));
     const nameEl = document.createElement('span');
     nameEl.textContent = m.name;
@@ -846,6 +902,60 @@
       tag.className = 'pill-tag';
       tag.textContent = t('preselected_identity');
       pill.appendChild(tag);
+    }
+    if (canSwitch) {
+      const caret = document.createElement('span');
+      caret.className = 'pill-caret';
+      caret.setAttribute('aria-hidden', 'true');
+      caret.textContent = '▾';
+      pill.appendChild(caret);
+    }
+
+    const menu = $('member-switcher-menu');
+    if (menu) {
+      menu.innerHTML = '';
+      if (canSwitch) {
+        const head = document.createElement('div');
+        head.className = 'member-switcher-head';
+        head.textContent = t('switcher_heading');
+        menu.appendChild(head);
+
+        activeHumans.forEach((human) => {
+          const item = document.createElement('button');
+          item.type = 'button';
+          item.role = 'menuitemradio';
+          const isCurrent = human.id === m.id;
+          item.className = `member-switcher-item${isCurrent ? ' is-active' : ''}`;
+          item.setAttribute('aria-checked', isCurrent ? 'true' : 'false');
+          item.appendChild(createAvatarEl(human, 'sm'));
+
+          const info = document.createElement('span');
+          info.className = 'member-switcher-info';
+          const n = document.createElement('span');
+          n.className = 'member-switcher-name';
+          n.textContent = human.name;
+          info.appendChild(n);
+          if (human.role) {
+            const r = document.createElement('span');
+            r.className = 'member-switcher-role';
+            r.textContent = human.role;
+            info.appendChild(r);
+          }
+          item.appendChild(info);
+
+          if (isCurrent) {
+            const check = document.createElement('span');
+            check.className = 'member-switcher-check';
+            check.textContent = '✓';
+            item.appendChild(check);
+          }
+
+          item.addEventListener('click', () => switchActiveHuman(human.id));
+          menu.appendChild(item);
+        });
+      } else {
+        closeMemberSwitcher();
+      }
     }
 
     const compAvatar = $('composer-avatar');
@@ -1494,17 +1604,42 @@
     ].join('\n');
   }
 
+  function syncAgentFormKind() {
+    const isHuman = state.agentFormKind === 'human';
+    document.querySelectorAll('[data-member-kind]').forEach((btn) => {
+      const selected = btn.dataset.memberKind === state.agentFormKind;
+      btn.classList.toggle('is-active', selected);
+      btn.setAttribute('aria-checked', selected ? 'true' : 'false');
+    });
+    const provGroup = $('agent-provider-group');
+    if (provGroup) provGroup.classList.toggle('hidden', isHuman);
+    if (!state.editingAgentId) {
+      $('agent-form-title').textContent = t(isHuman ? 'human_form_add_title' : 'agent_form_add_title');
+    }
+    $('agent-form-subtitle').textContent = t(isHuman ? 'human_form_sub' : 'agent_form_sub');
+    const nameLabel = $('agent-name-label');
+    if (nameLabel) nameLabel.textContent = t(isHuman ? 'human_name_label' : 'agent_name_label');
+    $('agent-name-input').placeholder = t(isHuman ? 'human_name_placeholder' : 'agent_name_placeholder');
+    $('agent-role-input').placeholder = t(isHuman ? 'human_role_placeholder' : 'agent_role_placeholder');
+    if (!state.editingAgentId && !$('agent-id-input').dataset.touched) {
+      const slug = slugifyName($('agent-name-input').value);
+      $('agent-id-input').placeholder = slug || t(isHuman ? 'human_id_placeholder' : 'agent_id_placeholder');
+    }
+    renderAgentFormPreview();
+  }
+
   function renderAgentFormPreview() {
-    const provider = PROVIDERS_BY_KEY[state.agentFormProvider] || PROVIDERS_BY_KEY.custom;
-    const name = $('agent-name-input').value.trim() || 'AI';
+    const isHuman = state.agentFormKind === 'human';
+    const provider = isHuman ? PROVIDERS_BY_KEY.custom : (PROVIDERS_BY_KEY[state.agentFormProvider] || PROVIDERS_BY_KEY.custom);
+    const name = $('agent-name-input').value.trim() || (isHuman ? 'H' : 'AI');
     const previewWrap = $('agent-avatar-preview');
     previewWrap.innerHTML = '';
     previewWrap.appendChild(createAvatarEl({
       name,
       initials: name.slice(0, 2).toUpperCase(),
-      avatar: provider.avatar,
-      accent: provider.accent,
-      accent_text: provider.accentText,
+      avatar: isHuman ? '' : provider.avatar,
+      accent: isHuman ? '#E8F1FF' : provider.accent,
+      accent_text: isHuman ? '#2454B5' : provider.accentText,
     }, 'lg'));
   }
 
@@ -1542,31 +1677,35 @@
 
   function openAddAgentForm() {
     state.editingAgentId = null;
+    state.agentFormKind = 'agent';
     state.agentFormProvider = 'custom';
     state.agentProviderManual = false;
-    $('agent-form-title').textContent = t('agent_form_add_title');
     $('agent-name-input').value = '';
     $('agent-role-input').value = '';
     $('agent-id-input').value = '';
+    $('agent-id-input').dataset.touched = '';
+    $('agent-kind-group').classList.remove('hidden');
     $('agent-id-group').classList.remove('hidden');
     $('agent-form-error').classList.add('hidden');
     renderProviderPills();
-    renderAgentFormPreview();
+    syncAgentFormKind();
     $('agent-form').classList.remove('hidden');
     $('agent-name-input').focus();
   }
 
   function openEditAgentForm(member) {
     state.editingAgentId = member.id;
+    state.agentFormKind = member.kind === 'human' ? 'human' : 'agent';
     state.agentFormProvider = member.provider || 'custom';
     state.agentProviderManual = true;
     $('agent-form-title').textContent = t('agent_form_edit_title', { name: member.name });
     $('agent-name-input').value = member.name || '';
     $('agent-role-input').value = member.role || '';
+    $('agent-kind-group').classList.add('hidden');
     $('agent-id-group').classList.add('hidden');
     $('agent-form-error').classList.add('hidden');
     renderProviderPills();
-    renderAgentFormPreview();
+    syncAgentFormKind();
     $('agent-form').classList.remove('hidden');
     $('agent-name-input').focus();
   }
@@ -1612,6 +1751,11 @@
         const badge = document.createElement('span');
         badge.className = 'badge badge-project';
         badge.textContent = t('badge_owner');
+        nameEl.appendChild(badge);
+      } else if (m.kind === 'human') {
+        const badge = document.createElement('span');
+        badge.className = 'badge badge-human';
+        badge.textContent = t('badge_human');
         nameEl.appendChild(badge);
       }
       if (!m.active) {
@@ -1677,6 +1821,9 @@
     state.membersById = {};
     state.members.forEach((m) => { state.membersById[m.id] = m; });
     state.owner = state.membersById[state.defaultMemberId] || state.members.find((m) => m.kind === 'human') || state.members[0];
+    if (!state.membersById[state.activeMemberId] || !state.membersById[state.activeMemberId].active) {
+      state.activeMemberId = state.defaultMemberId;
+    }
     renderActiveMember();
     renderMemberSelect();
     if (!$('members-modal').classList.contains('hidden')) {
@@ -1695,22 +1842,23 @@
       const name = $('agent-name-input').value.trim();
       const role = $('agent-role-input').value.trim();
       if (!state.editingAgentId) {
+        const kind = state.agentFormKind === 'human' ? 'human' : 'agent';
         const res = await api('member_create', {
           name,
           role,
           id: $('agent-id-input').value.trim(),
-          kind: 'agent',
-          provider: state.agentFormProvider,
+          kind,
+          provider: kind === 'human' ? 'custom' : state.agentFormProvider,
         });
         closeAgentForm();
         await refreshMembersState();
-        showToast(t('toast_agent_added', { name: res.member.name }));
+        showToast(t(kind === 'human' ? 'toast_member_added' : 'toast_agent_added', { name: res.member.name }));
       } else {
         const res = await api('member_update', {
           id: state.editingAgentId,
           name,
           role,
-          provider: state.agentFormProvider,
+          provider: state.agentFormKind === 'human' ? 'custom' : state.agentFormProvider,
         });
         closeAgentForm();
         await refreshMembersState();
@@ -2291,14 +2439,39 @@
     $('close-agent-form-btn').addEventListener('click', closeAgentForm);
     $('cancel-agent-form-btn').addEventListener('click', closeAgentForm);
     $('agent-form').addEventListener('submit', handleAgentSubmit);
+    document.querySelectorAll('[data-member-kind]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        state.agentFormKind = btn.dataset.memberKind === 'human' ? 'human' : 'agent';
+        syncAgentFormKind();
+      });
+    });
+    $('active-member-pill').addEventListener('click', (e) => {
+      e.stopPropagation();
+      const pill = $('active-member-pill');
+      const menu = $('member-switcher-menu');
+      if (!menu || pill.disabled) return;
+      const willOpen = menu.classList.contains('hidden');
+      menu.classList.toggle('hidden', !willOpen);
+      pill.setAttribute('aria-expanded', willOpen ? 'true' : 'false');
+    });
+    document.addEventListener('click', (e) => {
+      const switcher = $('member-switcher');
+      if (switcher && !switcher.contains(e.target)) {
+        closeMemberSwitcher();
+      }
+    });
+    document.addEventListener('keydown', (e) => {
+      if (e.key === 'Escape') closeMemberSwitcher();
+    });
     $('agent-name-input').addEventListener('input', (e) => {
       const name = e.target.value;
-      if (!state.agentProviderManual) {
+      if (state.agentFormKind !== 'human' && !state.agentProviderManual) {
         state.agentFormProvider = detectProviderFromName(name);
         renderProviderPills();
       }
       if (!state.editingAgentId && !$('agent-id-input').dataset.touched) {
-        $('agent-id-input').placeholder = slugifyName(name) || t('agent_id_placeholder');
+        const fallbackPh = state.agentFormKind === 'human' ? 'human_id_placeholder' : 'agent_id_placeholder';
+        $('agent-id-input').placeholder = slugifyName(name) || t(fallbackPh);
       }
       renderAgentFormPreview();
     });
@@ -2555,9 +2728,17 @@
     const params = new URLSearchParams(window.location.search);
     const agentParam = (params.get('agent') || '').trim().toLowerCase();
     state.urlAgentParam = agentParam;
-    state.activeMemberId = (state.membersById[agentParam] && state.membersById[agentParam].active)
-      ? agentParam
-      : state.defaultMemberId;
+    let savedActor = '';
+    try {
+      savedActor = (localStorage.getItem('littlenote_actor_id') || '').trim().toLowerCase();
+    } catch {}
+    if (state.membersById[agentParam] && state.membersById[agentParam].active) {
+      state.activeMemberId = agentParam;
+    } else if (state.membersById[savedActor] && state.membersById[savedActor].active && state.membersById[savedActor].kind === 'human') {
+      state.activeMemberId = savedActor;
+    } else {
+      state.activeMemberId = state.defaultMemberId;
+    }
 
     $('composer-work-date').value = state.today;
     $('login-view').classList.add('hidden');
