@@ -24,6 +24,16 @@ LittleNote gives you and your AI agents a single source of truth:
 - **Zero-Code Web Setup & Maintenance** — 1-step first-run Setup Wizard, password changes, 1-click MCP token rotation, and verified SQLite backups (`VACUUM INTO` + `PRAGMA integrity_check`) all from the browser.
 - **Bilingual UI (English + 简体中文)** — English by default with a 1-click `EN / 中文` toggle in the top bar.
 
+### Why not just put all your agents in a group chat?
+
+There are already powerful platforms for multi-agent conversations and orchestration. LittleNote takes a deliberately different approach.
+
+In my own daily workflow, I found that my AI agents didn't need to constantly talk to each other. They simply needed to know what had been done, what had been decided, and what to work on next.
+
+Instead of introducing another chat interface or a complex orchestration layer, I built a lightweight, asynchronous workspace where humans and agents can share project context, decisions, and progress.
+
+LittleNote is intentionally small. It was built to solve a real problem in my own workflow, and I'm sharing it in the hope that others with similar needs might find it useful too.
+
 ---
 
 ## Screenshots
