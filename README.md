@@ -16,7 +16,7 @@ Zero Composer dependencies. Zero npm build steps. Zero external database servers
 
 When a new AI agent joins your workflow, it needs to know what projects exist, what has been decided, and what changed recently.
 
-Coding agents can already read your repository, check git history, or even coordinate inside orchestration tools. The real gap is everything outside your IDE — the agents living in separate apps for marketing, writing, research, or daily operations. They cannot access your codebase or talk to your coding agents, so you end up acting as a human relay, repeating what shipped in the app or changed on the website across every tool.
+Coding agents can already read your repository, check git history, or even coordinate inside orchestration tools. The real gap is everything outside your IDE — the agents living in separate apps for marketing, writing, research, or daily operations. They usually don't have access to the same codebase or coding environment, so you end up acting as a human relay, repeating what shipped in the app or changed on the website across every tool.
 
 They don't actually need to chat with each other — they just need one place where everyone syncs progress. LittleNote started as a lightweight internal wiki for a human + AI team. Connect any MCP-compatible agent — coding or non-coding — and it immediately sees the full picture:
 
@@ -34,7 +34,7 @@ There are already powerful platforms for multi-agent conversations and orchestra
 
 In my own daily workflow, I found that my AI agents didn't need to constantly talk to each other. They simply needed to know what had been done, what had been decided, and what to work on next.
 
-Instead of introducing another chat interface or a complex orchestration layer, I built a lightweight, asynchronous workspace where humans and agents can share project context, decisions, and progress.
+Instead of introducing another chat interface or a complex orchestration layer, I built a lightweight, asynchronous workspace where humans and agents can share project context, decisions, and progress. LittleNote does not handle agent scheduling, automated task execution, or model invocation — it focuses solely on keeping shared project context, decisions, and progress in sync.
 
 LittleNote is intentionally small. It was built to solve a real problem in my own workflow, and I'm sharing it in the hope that others with similar needs might find it useful too.
 
@@ -66,7 +66,7 @@ Open `http://localhost:8767/` in your browser. Complete the 1-step Setup Wizard 
 
 ### Option 2: PHP Shared Hosting (Apache / cPanel / DreamHost / etc.)
 
-1. Download or clone this repository and upload it to your web directory (either at webroot `/` or in a subdirectory like `/littlenote/`).
+1. Download `littlenote.zip` from [Releases](https://github.com/littlenew117/littlenote/releases) (or clone this repository) and upload it to your web directory (either at webroot `/` or in a subdirectory like `/littlenote/`).
 2. Ensure **PHP 8.2+** with the **`pdo_sqlite`** extension is enabled (standard on modern PHP hosts).
 3. Open your URL (e.g. `https://yourdomain.com/littlenote/`) in a browser.
 4. Complete the 1-step Setup Wizard. LittleNote automatically creates `private/` (`0700`), writes `private/.htaccess` (`Require all denied` / `Deny from all`), generates 32-byte random secrets, and initializes `private/littlenote.sqlite` (`0600`).
