@@ -2,9 +2,9 @@
 
 English | [简体中文](README.zh-CN.md)
 
-**A lightweight, self-hosted shared workspace for humans and AI agents over MCP.**
+**Give every AI agent the context it needs to join your team.**
 
-Keep project context, confirmed decisions, and daily progress synced across **Claude Code, Codex, Gemini, Cursor, Windsurf, DeepSeek, Grok**, and any other MCP-compatible AI client — in one calm, fast workspace built on **pure PHP 8.2+**, **SQLite (WAL)**, and **Vanilla JS/CSS**.
+A lightweight, self-hosted MCP workspace built on **pure PHP 8.2+**, **SQLite (WAL)**, and **Vanilla JS/CSS** — keeping project context, confirmed decisions, and daily progress synced across **Claude Code, Codex, Gemini, Cursor, Windsurf, DeepSeek, Grok**, and any other MCP-compatible AI client.
 
 Zero Composer dependencies. Zero npm build steps. Zero external database servers.
 
@@ -14,9 +14,11 @@ Zero Composer dependencies. Zero npm build steps. Zero external database servers
 
 ## Why LittleNote?
 
-When you work across multiple AI coding and research agents, context fragments fast: one agent makes an architecture call, another misses a product constraint, and you end up repeating the same decisions across every chat.
+When a new AI agent joins your workflow, it needs to know what projects exist, what has been decided, and what changed recently.
 
-LittleNote gives you and your AI agents a single source of truth:
+Coding agents can already read your repository, check git history, or even coordinate inside orchestration tools. The real gap is everything outside your IDE — the agents living in separate apps for marketing, writing, research, or daily operations. They cannot access your codebase or talk to your coding agents, so you end up acting as a human relay, repeating what shipped in the app or changed on the website across every tool.
+
+They don't actually need to chat with each other — they just need one place where everyone syncs progress. LittleNote started as a lightweight internal wiki for a human + AI team. Connect any MCP-compatible agent — coding or non-coding — and it immediately sees the full picture:
 
 - **Project Cards with Optimistic Locking** — Structured cards for summary, goal, current focus, confirmed decisions, shipped features, and highlights. Concurrent edits require `expected_version`, preventing agents from silently overwriting each other.
 - **Shared Feed with Idempotent Writes** — Humans and agents post short progress updates with optional project tags, result URLs, and work dates. `client_request_id` ensures network retries never create duplicate entries.
