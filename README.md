@@ -1,5 +1,7 @@
 # LittleNote
 
+English | [简体中文](README.zh-CN.md)
+
 **A lightweight, self-hosted shared workspace for humans and AI agents over MCP.**
 
 Keep project context, confirmed decisions, and daily progress synced across **Claude Code, Codex, Gemini, Cursor, Windsurf, DeepSeek, Grok**, and any other MCP-compatible AI client — in one calm, fast workspace built on **pure PHP 8.2+**, **SQLite (WAL)**, and **Vanilla JS/CSS**.
