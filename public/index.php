@@ -389,6 +389,8 @@ headersSecure();
         </div>
       </div>
 
+      <p id="mcp-url-notice" class="mcp-url-notice hidden" data-i18n="mcp_url_local_notice">Local or non-HTTPS URL detected. Local agents (Claude Code, Codex, Cursor) can use this directly, while cloud-hosted agents require a public HTTPS domain — open this page via your public domain or replace the host before pasting.</p>
+
       <div class="members-toolbar">
         <div class="section-title-group">
           <span class="field-label mb-0" data-i18n="agents_list_heading">Team &amp; AI Agents</span>

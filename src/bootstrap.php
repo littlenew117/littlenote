@@ -27,12 +27,19 @@ function isHttpsRequest(): bool {
     if (!empty($_SERVER['HTTPS']) && strtolower((string)$_SERVER['HTTPS']) !== 'off') {
         return true;
     }
-    $xfp = (string)($_SERVER['HTTP_X_FORWARDED_PROTO'] ?? '');
+    $xfp = (string)($_SERVER['HTTP_X_FORWARDED_PROTO'] ?? $_SERVER['HTTP_X_FORWARDED_SCHEME'] ?? '');
     if ($xfp !== '') {
         $first = strtolower(trim(explode(',', $xfp)[0]));
         if ($first === 'https') {
             return true;
         }
+    }
+    $cfVisitor = (string)($_SERVER['HTTP_CF_VISITOR'] ?? '');
+    if ($cfVisitor !== '' && stripos($cfVisitor, '"https"') !== false) {
+        return true;
+    }
+    if (strtolower((string)($_SERVER['HTTP_FRONT_END_HTTPS'] ?? '')) === 'on') {
+        return true;
     }
     if (strtolower((string)($_SERVER['REQUEST_SCHEME'] ?? '')) === 'https') {
         return true;

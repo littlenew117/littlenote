@@ -163,6 +163,7 @@
       members_modal_sub: 'Add AI agents dynamically and copy a ready-to-paste MCP setup prompt in one click.',
       mcp_endpoint_label: 'MCP Streamable HTTP Endpoint',
       mcp_token_label: 'Workspace Bearer Token',
+      mcp_url_local_notice: 'Local or non-HTTPS URL detected. Local agents (Claude Code, Codex, Cursor) can use this directly, while cloud-hosted agents require a public HTTPS domain — open this page via your public domain or replace the host before pasting.',
       btn_reveal: 'Reveal',
       btn_hide: 'Hide',
       agents_list_heading: 'Team & AI Agents',
@@ -385,6 +386,7 @@
       members_modal_sub: '随时新增 AI Agent，一键复制包含地址、Token 与协作规则的接入提示词。',
       mcp_endpoint_label: '远程 MCP 地址',
       mcp_token_label: '工作区 Bearer Token',
+      mcp_url_local_notice: '当前为局域网或非 HTTPS 地址：本地 Agent（Claude Code、Codex、Cursor）可直接连接，云端 Agent 需要公网 HTTPS 域名——请通过公网域名打开本页，或复制后替换为你的公网 HTTPS 地址。',
       btn_reveal: '显示',
       btn_hide: '隐藏',
       agents_list_heading: '团队成员与 AI Agent',
@@ -1576,10 +1578,55 @@
     state.editingAgentId = null;
   }
 
+  function resolveLiveUrl(serverUrl, fallbackRelative) {
+    try {
+      if (window.location.origin && /^https?:\/\//i.test(window.location.origin)) {
+        if (serverUrl) {
+          const parsed = new URL(serverUrl, window.location.href);
+          return `${window.location.origin}${parsed.pathname}`;
+        }
+        return new URL(fallbackRelative, window.location.href).href;
+      }
+    } catch {}
+    return serverUrl || '';
+  }
+
+  function isLocalOrNonHttpsUrl(urlStr) {
+    if (!urlStr) return false;
+    try {
+      const u = new URL(urlStr);
+      if (u.protocol !== 'https:') return true;
+      const host = u.hostname.toLowerCase().replace(/^\[|\]$/g, '');
+      if (
+        host === 'localhost' ||
+        host === '::1' ||
+        host === '0.0.0.0' ||
+        host.endsWith('.local') ||
+        host.endsWith('.lan') ||
+        host.endsWith('.internal') ||
+        /^127\./.test(host) ||
+        /^10\./.test(host) ||
+        /^192\.168\./.test(host) ||
+        /^169\.254\./.test(host) ||
+        /^172\.(1[6-9]|2\d|3[01])\./.test(host) ||
+        /^100\.(6[4-9]|[7-9]\d|1[01]\d|12[0-7])\./.test(host)
+      ) {
+        return true;
+      }
+      return false;
+    } catch {
+      return false;
+    }
+  }
+
   function renderMembersModal() {
     $('mcp-url-text').textContent = state.mcpUrl;
     $('mcp-token-text').textContent = state.tokenRevealed ? state.mcpToken : maskToken(state.mcpToken);
     $('toggle-mcp-token-btn').textContent = state.tokenRevealed ? t('btn_hide') : t('btn_reveal');
+    const noticeEl = $('mcp-url-notice');
+    if (noticeEl) {
+      noticeEl.classList.toggle('hidden', !isLocalOrNonHttpsUrl(state.mcpUrl));
+    }
 
     const inactiveCount = state.members.filter((m) => !m.active).length;
     const toggleInactive = $('toggle-inactive-members-btn');
@@ -2548,8 +2595,8 @@
     state.members = data.members || [];
     state.membersById = {};
     state.members.forEach((m) => { state.membersById[m.id] = m; });
-    state.mcpUrl = data.mcp_url || '';
-    state.boardUrl = data.board_url || '';
+    state.mcpUrl = resolveLiveUrl(data.mcp_url || '', 'mcp.php');
+    state.boardUrl = resolveLiveUrl(data.board_url || '', './');
     state.mcpToken = data.mcp_token || '';
 
     const params = new URLSearchParams(window.location.search);

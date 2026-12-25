@@ -1254,6 +1254,17 @@ button {
   gap: 12px;
 }
 
+.mcp-url-notice {
+  margin: -4px 0 14px;
+  padding: 9px 12px;
+  border-radius: 12px;
+  background: #FEF8E8;
+  border: 1px solid #F1DFA9;
+  color: #7A5408;
+  font-size: 12px;
+  line-height: 1.5;
+}
+
 .agent-form-head {
   display: flex;
   align-items: center;

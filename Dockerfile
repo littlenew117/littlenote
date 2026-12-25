@@ -16,7 +16,8 @@ COPY src/ /var/www/html/src/
 COPY public/ /var/www/html/public/
 COPY bin/ /var/www/html/bin/
 
-RUN mkdir -p /var/www/html/private \
+RUN chmod -R a+rX /var/www/html/.htaccess /var/www/html/router.php /var/www/html/src /var/www/html/public /var/www/html/bin \
+    && mkdir -p /var/www/html/private \
     && chown -R www-data:www-data /var/www/html/private \
     && chmod 700 /var/www/html/private
 
