@@ -43,7 +43,7 @@ LittleNote gives you and your AI agents a single source of truth:
 ### Option 1: Docker Compose (Recommended)
 
 ```bash
-git clone https://github.com/your-org/littlenote.git
+git clone https://github.com/littlenew117/littlenote.git
 cd littlenote
 docker compose up -d
 ```
