@@ -1,0 +1,8 @@
+services:
+  littlenote:
+    build: .
+    ports:
+      - "8767:80"
+    volumes:
+      - ./data:/var/www/html/private
+    restart: unless-stopped

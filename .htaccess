@@ -1,0 +1,14 @@
+Options -Indexes
+DirectoryIndex index.php
+RewriteEngine On
+
+# Preserve Authorization header for MCP Bearer token authentication
+RewriteRule .* - [E=HTTP_AUTHORIZATION:%{HTTP:Authorization}]
+
+# Block direct HTTP access to private data, source files, scripts, tests, and dotfiles
+RewriteRule ^(private|src|bin|tests)(/|$) - [F,L]
+RewriteRule ^\. - [F,L]
+
+# Route web requests transparently into public/ when deployed directly in a web folder
+RewriteCond %{REQUEST_URI} !/public/
+RewriteRule ^(.*)$ public/$1 [L]
