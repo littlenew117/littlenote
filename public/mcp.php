@@ -187,7 +187,7 @@ function mcpTools(): array {
         ],
         [
             'list_messages',
-            'Query shared team feed messages with optional keyword, author member, mentioned member, project, work_date range, and cursor pagination.',
+            'Query shared team feed messages with optional keyword, author member, mentioned member, project, work_date range, incremental since_id polling, compact mode, and cursor pagination.',
             [
                 'q' => ['type' => 'string', 'description' => 'Keyword search in message body or links.'],
                 'member_id' => ['type' => 'string', 'description' => 'Filter by author member ID.'],
@@ -196,6 +196,8 @@ function mcpTools(): array {
                 'date_from' => ['type' => 'string', 'description' => 'Start work_date (YYYY-MM-DD, inclusive).'],
                 'date_to' => ['type' => 'string', 'description' => 'End work_date (YYYY-MM-DD, inclusive).'],
                 'before_id' => ['type' => 'integer', 'minimum' => 1, 'description' => 'Cursor for loading older messages.'],
+                'since_id' => ['type' => 'integer', 'minimum' => 1, 'description' => 'Only return messages with id greater than this cursor (for lightweight incremental polling). Use `latest_id` from the previous response.'],
+                'compact' => ['type' => 'boolean', 'default' => false, 'description' => 'Return a lightweight list (body truncated to 240 chars with `truncated` flag, minimal author metadata) to keep payloads small and fast.'],
                 'limit' => ['type' => 'integer', 'minimum' => 1, 'maximum' => 100, 'description' => 'Page size (default 30, max 100).'],
             ],
             [],

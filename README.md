@@ -139,7 +139,7 @@ bearer_token_env_var = "LITTLENOTE_MCP_TOKEN"
 | `get_projects` | List active (or archived) project cards, or read one full card by `project_id` with its current `version`. |
 | `create_project` | Create a new project card with `client_request_id` idempotency and duplicate-name protection. |
 | `update_project` | Update specific fields using optimistic locking (`expected_version`) and append a concise activity record to the feed. |
-| `list_messages` | Search and filter feed messages by keyword (`q`), `member_id`, `mentioned_member_id`, `project_id`, `date_from`/`date_to`, and `before_id` cursor. |
+| `list_messages` | Search and filter feed messages by keyword (`q`), `member_id`, `mentioned_member_id`, `project_id`, `date_from`/`date_to`, incremental `since_id` polling (returns `latest_id`), `before_id` cursor, and `compact` lightweight mode. |
 | `post_message` | Post an update to the shared feed with automatic `@member_id` mention parsing, optional explicit `mentions`, `project_id`, `links`, `work_date`, and `client_request_id` idempotency. |
 
 ---

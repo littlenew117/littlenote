@@ -261,6 +261,14 @@ try {
     toolsByName.list_messages.inputSchema.properties.mentioned_member_id,
     'list_messages schema should expose mentioned_member_id'
   );
+  assert.ok(
+    toolsByName.list_messages.inputSchema.properties.since_id,
+    'list_messages schema should expose since_id'
+  );
+  assert.ok(
+    toolsByName.list_messages.inputSchema.properties.compact,
+    'list_messages schema should expose compact'
+  );
 
   // Post a message as the newly added agent via MCP
   const agentPost = await mcpTool('post_message', {
@@ -426,6 +434,7 @@ try {
   const mcpFilterCodex = await mcpTool('list_messages', { mentioned_member_id: 'codex' }, mcpToken);
   assert.equal(mcpFilterCodex.isError, false);
   assert.equal(mcpFilterCodex.payload.items.length, 0);
+  assert.equal(mcpFilterCodex.payload.latest_id, null);
 
   // Filter via Web API messages & board with mentioned_member_id
   const webFilterClaude = await webApi(jar, csrf, 'messages', { mentioned_member_id: 'claude' });
@@ -437,6 +446,80 @@ try {
   assert.equal(webBoardFilterDs.status, 200);
   assert.equal(webBoardFilterDs.data.messages.items.length, 1);
   assert.equal(webBoardFilterDs.data.messages.items[0].id, mcpMentionPost.payload.message.id);
+
+  // 4b2. Incremental polling (since_id + latest_id + after_id alias) and compact mode
+  const allMsgsBefore = await mcpTool('list_messages', { limit: 10 }, mcpToken);
+  assert.equal(allMsgsBefore.isError, false);
+  assert.ok(allMsgsBefore.payload.items.length > 0);
+  const lastId = allMsgsBefore.payload.latest_id;
+  assert.equal(lastId, allMsgsBefore.payload.items[0].id);
+  assert.equal(typeof allMsgsBefore.payload.has_more, 'boolean');
+  // Non-compact preserves full author and mentioned_members and does not include truncated
+  assert.equal('truncated' in allMsgsBefore.payload.items[0], false);
+  assert.ok('accent' in allMsgsBefore.payload.items[0].author);
+  assert.ok('mentioned_members' in allMsgsBefore.payload.items[0]);
+
+  // since_id at current latest returns empty items and preserves latest_id
+  const emptyPoll = await mcpTool('list_messages', { since_id: lastId }, mcpToken);
+  assert.equal(emptyPoll.isError, false);
+  assert.deepEqual(emptyPoll.payload.items, []);
+  assert.equal(emptyPoll.payload.latest_id, lastId);
+  assert.equal(emptyPoll.payload.has_more, false);
+  assert.equal(emptyPoll.payload.next_cursor, null);
+
+  // Post a >300-char message with a mention and verify incremental poll + compact mode
+  const longBody = ('Release verification summary for @claude: ' + '详细检查通过✅ '.repeat(45)).trim();
+  assert.ok([...longBody].length > 300, 'Test message should exceed 300 Unicode chars');
+  const longPost = await mcpTool('post_message', {
+    member_id: 'codex',
+    body: longBody,
+    project_id: mobileProj.id,
+    client_request_id: 'codex_long_compact_01',
+  }, mcpToken);
+  assert.equal(longPost.isError, false);
+  const newId = longPost.payload.message.id;
+  assert.ok(newId > lastId);
+
+  // Incremental poll with since_id returns only the new message and updated latest_id
+  const incPoll = await mcpTool('list_messages', { since_id: lastId }, mcpToken);
+  assert.equal(incPoll.isError, false);
+  assert.equal(incPoll.payload.items.length, 1);
+  assert.equal(incPoll.payload.items[0].id, newId);
+  assert.equal(incPoll.payload.latest_id, newId);
+  assert.equal(incPoll.payload.items[0].body, longBody);
+
+  // after_id alias also works (and since_id takes precedence if both passed)
+  const afterAliasPoll = await mcpTool('list_messages', { after_id: lastId }, mcpToken);
+  assert.equal(afterAliasPoll.isError, false);
+  assert.equal(afterAliasPoll.payload.items.length, 1);
+  assert.equal(afterAliasPoll.payload.items[0].id, newId);
+  const sincePrefPoll = await mcpTool('list_messages', { since_id: newId, after_id: lastId }, mcpToken);
+  assert.equal(sincePrefPoll.isError, false);
+  assert.deepEqual(sincePrefPoll.payload.items, []);
+  assert.equal(sincePrefPoll.payload.latest_id, newId);
+
+  // compact: true truncates >240-char bodies to <= 241 chars with ellipsis, sets truncated flag,
+  // slims author to {id, name, kind}, and omits mentioned_members while keeping mentions
+  const compactPoll = await mcpTool('list_messages', { compact: true, limit: 5 }, mcpToken);
+  assert.equal(compactPoll.isError, false);
+  const compactLong = compactPoll.payload.items.find((m) => m.id === newId);
+  assert.ok(compactLong, 'Compact list should include the long message');
+  assert.equal(compactLong.truncated, true);
+  assert.ok([...compactLong.body].length <= 241, `Expected <= 241 chars, got ${[...compactLong.body].length}`);
+  assert.ok(compactLong.body.endsWith('…'));
+  assert.deepEqual(Object.keys(compactLong.author).sort(), ['id', 'kind', 'name']);
+  assert.equal('accent' in compactLong.author, false);
+  assert.equal('avatar' in compactLong.author, false);
+  assert.equal('mentioned_members' in compactLong, false);
+  assert.deepEqual(compactLong.mentions, ['claude']);
+
+  // Short message under compact: true has truncated: false and full body
+  const compactShort = compactPoll.payload.items.find((m) => m.id === mcpMentionPost.payload.message.id);
+  assert.ok(compactShort, 'Compact list should include shorter message');
+  assert.equal(compactShort.truncated, false);
+  assert.equal(compactShort.body, mcpMentionPost.payload.message.body);
+  assert.deepEqual(compactShort.mentions, ['deepseek-coder', 'gemini']);
+  assert.equal('mentioned_members' in compactShort, false);
 
   // 4c. Additive migration check: legacy SQLite DB without mentions_json upgrades cleanly with zero data loss
   const legacyDir = path.join(tmpDir, 'legacy-private');

@@ -985,7 +985,7 @@ function sqliteSupportsJsonEach(PDO $db): bool {
     return $supported;
 }
 
-function formatMessage(array $row, array $projectMap): array {
+function formatMessage(array $row, array $projectMap, bool $compact = false): array {
     $links = json_decode($row['links_json'] ?? '[]', true);
     if (!is_array($links)) {
         $links = [];
@@ -999,13 +999,42 @@ function formatMessage(array $row, array $projectMap): array {
             }
         }
     }
-    $mentionedMembers = array_map(fn(string $mid) => memberPublic($mid), $mentions);
     $pid = $row['project_id'] ?: null;
     $pInfo = $pid !== null ? ($projectMap[$pid] ?? null) : null;
+    $authorFull = memberPublic($row['author_id']);
+
+    if ($compact) {
+        $body = (string)$row['body'];
+        $truncated = mb_strlen($body, 'UTF-8') > 240;
+        if ($truncated) {
+            $body = mb_substr($body, 0, 240, 'UTF-8') . '…';
+        }
+        return [
+            'id' => (int)$row['id'],
+            'author_id' => $row['author_id'],
+            'author' => [
+                'id' => $authorFull['id'],
+                'name' => $authorFull['name'],
+                'kind' => $authorFull['kind'],
+            ],
+            'body' => $body,
+            'truncated' => $truncated,
+            'project_id' => $pid,
+            'project_name' => $pid !== null ? ($pInfo['name'] ?? $pid) : null,
+            'project_color' => $pid !== null ? ($pInfo['color'] ?? '') : '',
+            'links' => $links,
+            'mentions' => $mentions,
+            'kind' => $row['kind'],
+            'work_date' => $row['work_date'],
+            'created_at' => $row['created_at'],
+        ];
+    }
+
+    $mentionedMembers = array_map(fn(string $mid) => memberPublic($mid), $mentions);
     return [
         'id' => (int)$row['id'],
         'author_id' => $row['author_id'],
-        'author' => memberPublic($row['author_id']),
+        'author' => $authorFull,
         'body' => $row['body'],
         'project_id' => $pid,
         'project_name' => $pid !== null ? ($pInfo['name'] ?? $pid) : null,
@@ -1105,12 +1134,22 @@ function messageList(array $in): array {
     $dateTo = optionalDateField($in, 'date_to');
     $limit = $in['limit'] ?? 30;
     $beforeId = $in['before_id'] ?? null;
+    $sinceId = array_key_exists('since_id', $in) && $in['since_id'] !== null
+        ? $in['since_id']
+        : ($in['after_id'] ?? null);
+    $compact = $in['compact'] ?? false;
 
     if (!is_int($limit) || $limit < 1 || $limit > 100) {
         fail('limit must be between 1 and 100.');
     }
     if ($beforeId !== null && (!is_int($beforeId) || $beforeId < 1)) {
         fail('Invalid before_id.');
+    }
+    if ($sinceId !== null && (!is_int($sinceId) || $sinceId < 1)) {
+        fail('Invalid since_id.');
+    }
+    if (!is_bool($compact)) {
+        fail('compact must be a boolean.');
     }
     if ($dateFrom !== null && $dateTo !== null && $dateFrom > $dateTo) {
         fail('date_from cannot be after date_to.');
@@ -1156,6 +1195,10 @@ function messageList(array $in): array {
         $where[] = 'id < ?';
         $args[] = $beforeId;
     }
+    if ($sinceId !== null) {
+        $where[] = 'id > ?';
+        $args[] = $sinceId;
+    }
 
     $sql = 'SELECT * FROM messages WHERE ' . implode(' AND ', $where) . ' ORDER BY id DESC LIMIT ' . ($limit + 1);
     $rows = query($sql, $args)->fetchAll();
@@ -1164,9 +1207,12 @@ function messageList(array $in): array {
         array_pop($rows);
     }
     $projectNames = projectNameMap();
-    $items = array_map(fn(array $r) => formatMessage($r, $projectNames), $rows);
+    $items = array_map(fn(array $r) => formatMessage($r, $projectNames, $compact), $rows);
+    $latestId = !empty($items) ? $items[0]['id'] : $sinceId;
     return [
         'items' => $items,
+        'latest_id' => $latestId,
+        'has_more' => $hasMore,
         'next_cursor' => $hasMore ? end($items)['id'] : null,
         'today' => todayDate(),
     ];

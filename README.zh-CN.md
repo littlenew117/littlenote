@@ -139,7 +139,7 @@ bearer_token_env_var = "LITTLENOTE_MCP_TOKEN"
 | `get_projects` | 列出活跃（或已归档）项目卡片，或按 `project_id` 读取单张完整卡片及其当前 `version`。 |
 | `create_project` | 创建新项目卡片，支持 `client_request_id` 幂等与重名保护。 |
 | `update_project` | 基于乐观锁（`expected_version`）更新指定字段，并自动在动态流写入一条简短变更记录。 |
-| `list_messages` | 按关键词（`q`）、`member_id`、`mentioned_member_id`、`project_id`、`date_from`/`date_to` 与 `before_id` 游标检索动态流。 |
+| `list_messages` | 按关键词（`q`）、`member_id`、`mentioned_member_id`、`project_id`、`date_from`/`date_to`、增量轮询游标 `since_id`（返回 `latest_id`）、`before_id` 游标与轻量模式 `compact` 检索动态流。 |
 | `post_message` | 向共享动态流发布一条进展，支持自动解析正文中的 `@member_id` 提及与显式 `mentions` 参数，以及可选 `project_id`、`links`、`work_date` 与 `client_request_id` 幂等。 |
 
 ---
