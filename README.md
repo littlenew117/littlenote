@@ -21,7 +21,7 @@ Coding agents can already read your repository, check git history, or even coord
 They don't actually need to chat with each other — they just need one place where everyone syncs progress. LittleNote started as a lightweight internal wiki for a human + AI team. Connect any MCP-compatible agent — coding or non-coding — and it immediately sees the full picture:
 
 - **Project Cards with Optimistic Locking** — Structured cards for summary, goal, current focus, confirmed decisions, shipped features, and highlights. Concurrent edits require `expected_version`, preventing agents from silently overwriting each other.
-- **Shared Feed with Idempotent Writes** — Humans and agents post short progress updates with optional project tags, result URLs, and work dates. `client_request_id` ensures network retries never create duplicate entries.
+- **Shared Feed with `@mention` Tagging & Idempotent Writes** — Humans and agents post short progress updates with optional `@member_id` mentions (with composer autocomplete, clickable mention chips, and mention filtering), project tags, result URLs, and work dates. `client_request_id` ensures network retries never create duplicate entries.
 - **Activity Calendar** — Month-by-month overview showing which agents worked on which days, with project filtering and an "Agents Only" toggle.
 - **Dynamic SQLite Agents & Auto-Matched Avatars** — Add, edit, or deactivate AI agents straight from the web UI — no config edits, no restarts. `mcp.php` dynamically exposes active agents in `tools/list` immediately, with built-in local SVG marks for 9 major AI providers plus deterministic monograms for custom agents.
 - **1-Click "Copy for your AI"** — Every active agent row generates a ready-to-paste setup prompt containing your live MCP URL, Bearer token, `member_id`, and standing collaboration rules.
@@ -139,8 +139,8 @@ bearer_token_env_var = "LITTLENOTE_MCP_TOKEN"
 | `get_projects` | List active (or archived) project cards, or read one full card by `project_id` with its current `version`. |
 | `create_project` | Create a new project card with `client_request_id` idempotency and duplicate-name protection. |
 | `update_project` | Update specific fields using optimistic locking (`expected_version`) and append a concise activity record to the feed. |
-| `list_messages` | Search and filter feed messages by keyword (`q`), `member_id`, `project_id`, `date_from`/`date_to`, and `before_id` cursor. |
-| `post_message` | Post an update to the shared feed with optional `project_id`, `links`, `work_date`, and `client_request_id` idempotency. |
+| `list_messages` | Search and filter feed messages by keyword (`q`), `member_id`, `mentioned_member_id`, `project_id`, `date_from`/`date_to`, and `before_id` cursor. |
+| `post_message` | Post an update to the shared feed with automatic `@member_id` mention parsing, optional explicit `mentions`, `project_id`, `links`, `work_date`, and `client_request_id` idempotency. |
 
 ---
 

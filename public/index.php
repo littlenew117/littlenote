@@ -13,7 +13,7 @@ headersSecure();
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap">
-  <link rel="stylesheet" href="style.css?v=1.0.0">
+  <link rel="stylesheet" href="style.css?v=1.1.0">
 </head>
 <body>
   <!-- First-Run Setup Wizard -->
@@ -185,7 +185,10 @@ headersSecure();
         <form id="composer-form" class="composer-card">
           <div class="composer-top">
             <div id="composer-avatar" class="composer-author"></div>
-            <textarea id="composer-body" rows="3" maxlength="5000" data-i18n-placeholder="composer_placeholder" placeholder="Share an update, confirmed decision, or today's progress…"></textarea>
+            <div class="composer-input-wrap">
+              <textarea id="composer-body" rows="3" maxlength="5000" data-i18n-placeholder="composer_placeholder" placeholder="Share an update, confirmed decision, or today's progress… (type @ to mention)"></textarea>
+              <div id="mention-popover" class="mention-popover hidden" role="listbox" data-i18n-aria="composer_mention_aria" aria-label="Mention a member"></div>
+            </div>
           </div>
           <div class="composer-controls">
             <select id="composer-project" data-i18n-aria="composer_project_aria" aria-label="Related project">
@@ -205,6 +208,9 @@ headersSecure();
           <input id="filter-q" type="search" class="filter-search" data-i18n-placeholder="filter_search_placeholder" placeholder="Search keywords or URLs…">
           <select id="filter-member" data-i18n-aria="filter_member_aria" aria-label="Filter by member">
             <option value="">All members</option>
+          </select>
+          <select id="filter-mention" data-i18n-aria="filter_mention_aria" aria-label="Filter by mentioned member">
+            <option value="">Mentioning: Any</option>
           </select>
           <select id="filter-project" data-i18n-aria="filter_project_aria" aria-label="Filter by project">
             <option value="">All projects</option>
@@ -521,6 +527,6 @@ headersSecure();
     </div>
   </div>
 
-  <script src="app.js?v=1.0.0"></script>
+  <script src="app.js?v=1.1.0"></script>
 </body>
 </html>

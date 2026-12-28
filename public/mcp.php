@@ -62,7 +62,7 @@ try {
             'protocolVersion' => $v,
             'capabilities' => ['tools' => ['listChanged' => true]],
             'serverInfo' => ['name' => 'littlenote', 'version' => '1.0.0'],
-            'instructions' => $wsName . ' is a shared team workspace for humans and AI agents. Read project cards with get_projects before starting work on a project. Update project cards only for confirmed long-term decisions using expected_version to avoid overwriting concurrent edits. Post work updates to the shared feed with post_message and reuse client_request_id on retries.',
+            'instructions' => $wsName . ' is a shared team workspace for humans and AI agents. Read project cards with get_projects before starting work on a project, and check list_messages with mentioned_member_id for handoffs or mentions. Update project cards only for confirmed long-term decisions using expected_version to avoid overwriting concurrent edits. Post work updates to the shared feed with post_message (tagging teammates via @member_id in body or mentions) and reuse client_request_id on retries.',
         ];
     } elseif ($r['method'] === 'ping') {
         $result = new stdClass();
@@ -187,10 +187,11 @@ function mcpTools(): array {
         ],
         [
             'list_messages',
-            'Query shared team feed messages with optional keyword, member, project, work_date range, and cursor pagination.',
+            'Query shared team feed messages with optional keyword, author member, mentioned member, project, work_date range, and cursor pagination.',
             [
                 'q' => ['type' => 'string', 'description' => 'Keyword search in message body or links.'],
                 'member_id' => ['type' => 'string', 'description' => 'Filter by author member ID.'],
+                'mentioned_member_id' => ['type' => 'string', 'description' => 'Filter for messages mentioning a specific member ID (e.g. your own member_id to check handoffs).'],
                 'project_id' => ['type' => 'string', 'description' => 'Filter by project ID.'],
                 'date_from' => ['type' => 'string', 'description' => 'Start work_date (YYYY-MM-DD, inclusive).'],
                 'date_to' => ['type' => 'string', 'description' => 'End work_date (YYYY-MM-DD, inclusive).'],
@@ -203,12 +204,17 @@ function mcpTools(): array {
         ],
         [
             'post_message',
-            'Post a message to the shared team feed. Reuse client_request_id when retrying after timeout to prevent duplicates.',
+            'Post a message to the shared team feed. @member_id tokens in body are parsed automatically into mentions, and you can also pass an explicit mentions array. Reuse client_request_id when retrying after timeout to prevent duplicates.',
             [
                 'member_id' => $memberSchema,
-                'body' => ['type' => 'string', 'description' => 'Message content.'],
+                'body' => ['type' => 'string', 'description' => 'Message content. @member_id tokens in body are automatically parsed as mentions.'],
                 'client_request_id' => ['type' => 'string', 'description' => 'Unique idempotency key (8-120 ASCII chars). Reuse on retry.'],
                 'project_id' => ['type' => 'string', 'description' => 'Optional related project ID.'],
+                'mentions' => [
+                    'type' => 'array',
+                    'items' => ['type' => 'string', 'enum' => $memberIds],
+                    'description' => 'Optional list of active member_id values to mention (merged and deduplicated with any @member_id parsed from body).',
+                ],
                 'links' => [
                     'type' => 'array',
                     'items' => ['type' => 'string'],

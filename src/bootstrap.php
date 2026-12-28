@@ -257,6 +257,7 @@ function db(bool $reset = false): PDO {
             body TEXT NOT NULL,
             project_id TEXT REFERENCES projects(id),
             links_json TEXT NOT NULL DEFAULT '[]',
+            mentions_json TEXT NOT NULL DEFAULT '[]',
             kind TEXT NOT NULL DEFAULT 'chat' CHECK(kind IN ('chat', 'card_update')),
             work_date TEXT NOT NULL,
             created_at TEXT NOT NULL,
@@ -282,6 +283,12 @@ function db(bool $reset = false): PDO {
             expires INTEGER NOT NULL
         );
     ");
+
+    $messageCols = array_column($db->query('PRAGMA table_info(messages)')->fetchAll(), 'name');
+    if (!in_array('mentions_json', $messageCols, true)) {
+        $db->exec("ALTER TABLE messages ADD COLUMN mentions_json TEXT NOT NULL DEFAULT '[]'");
+    }
+
     return $db;
 }
 

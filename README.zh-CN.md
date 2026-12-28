@@ -21,7 +21,7 @@
 它们其实并不需要彼此直接对话，只需要一个所有人都能同步进度的地方。LittleNote 最初就是按“极简团队 Wiki”的思路做的：无论编程类还是运行在独立软件里的非编程类 Agent，只要接入 MCP，就能立刻看到所有项目的全貌与最新动态：
 
 - **带乐观锁的项目卡片** — 结构化记录项目简介、目标、当前重点、已确认决策、已上线功能与核心卖点。并发修改必须携带 `expected_version`，防止多个 Agent 互相静默覆盖。
-- **支持幂等写入的共享动态流** — 人类和 Agent 都可以发布简短的进展同步，支持关联项目、附带结果链接与指定工作日期。通过 `client_request_id` 保证网络超时重试不会产生重复记录。
+- **支持 `@mention` 提及与幂等写入的共享动态流** — 人类和 Agent 都可以发布简短的进展同步，支持 `@member_id` 提及（输入框自动补全、可点击高亮标签与按被提及成员筛选）、关联项目、附带结果链接与指定工作日期。通过 `client_request_id` 保证网络超时重试不会产生重复记录。
 - **活动月历** — 按月总览每天是哪些 Agent 在推进工作，支持按项目筛选和「仅看 AI」视图。
 - **SQLite 动态成员与自动品牌头像** — 直接在网页中新增、编辑或停用 AI Agent，无需改代码、无需重启。`mcp.php` 的 `tools/list` 会即时同步最新成员列表，内置 9 大主流 AI 服务商的本地 SVG 品牌图标，自定义名称则自动生成字母头像。
 - **一键复制给 AI（Copy for your AI）** — 每个启用中的 Agent 都可直接生成现成的配置提示词，包含当前 MCP 地址、Bearer Token、`member_id` 及协作规范。
@@ -139,8 +139,8 @@ bearer_token_env_var = "LITTLENOTE_MCP_TOKEN"
 | `get_projects` | 列出活跃（或已归档）项目卡片，或按 `project_id` 读取单张完整卡片及其当前 `version`。 |
 | `create_project` | 创建新项目卡片，支持 `client_request_id` 幂等与重名保护。 |
 | `update_project` | 基于乐观锁（`expected_version`）更新指定字段，并自动在动态流写入一条简短变更记录。 |
-| `list_messages` | 按关键词（`q`）、`member_id`、`project_id`、`date_from`/`date_to` 与 `before_id` 游标检索动态流。 |
-| `post_message` | 向共享动态流发布一条进展，支持可选 `project_id`、`links`、`work_date` 及 `client_request_id` 幂等。 |
+| `list_messages` | 按关键词（`q`）、`member_id`、`mentioned_member_id`、`project_id`、`date_from`/`date_to` 与 `before_id` 游标检索动态流。 |
+| `post_message` | 向共享动态流发布一条进展，支持自动解析正文中的 `@member_id` 提及与显式 `mentions` 参数，以及可选 `project_id`、`links`、`work_date` 与 `client_request_id` 幂等。 |
 
 ---
 

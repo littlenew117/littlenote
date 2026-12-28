@@ -850,6 +850,88 @@ button {
   padding-top: 2px;
 }
 
+.composer-input-wrap {
+  position: relative;
+  flex: 1;
+  min-width: 0;
+}
+
+.mention-popover {
+  position: absolute;
+  top: calc(100% + 6px);
+  left: 0;
+  width: min(340px, 100%);
+  max-height: 248px;
+  overflow-y: auto;
+  background: var(--surface);
+  border: 1px solid var(--line-strong);
+  border-radius: 16px;
+  padding: 6px;
+  box-shadow: 0 12px 32px rgba(24, 25, 37, 0.12), 0 2px 6px rgba(24, 25, 37, 0.04);
+  z-index: 90;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.mention-option {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  padding: 7px 10px;
+  border-radius: 11px;
+  text-align: left;
+  transition: background 0.12s ease;
+}
+
+.mention-option:hover {
+  background: var(--surface-soft);
+}
+
+.mention-option.is-active {
+  background: #f3f7e1;
+}
+
+.mention-option-main {
+  min-width: 0;
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+}
+
+.mention-option-top {
+  display: flex;
+  align-items: baseline;
+  gap: 6px;
+  min-width: 0;
+}
+
+.mention-option-name {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--ink);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.mention-option-id {
+  font-size: 12px;
+  color: var(--muted);
+  font-weight: 500;
+  flex-shrink: 0;
+}
+
+.mention-option-role {
+  font-size: 11px;
+  color: var(--muted);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
 .composer-card textarea,
 .modal-form input[type="text"],
 .modal-form input[type="password"],
@@ -1019,6 +1101,42 @@ button {
 .msg-card.is-system .msg-body {
   font-size: 13px;
   color: var(--ink-2);
+}
+
+.mention-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 1px 8px;
+  margin: 0 1px;
+  border-radius: 999px;
+  font-size: 12.5px;
+  font-weight: 600;
+  line-height: 1.45;
+  vertical-align: baseline;
+  background: #eef6cf;
+  color: #3a5210;
+  box-shadow: inset 0 0 0 1px rgba(24, 25, 37, 0.08);
+  transition: filter 0.12s ease, box-shadow 0.12s ease;
+}
+
+.mention-chip:hover {
+  filter: brightness(0.95);
+  box-shadow: inset 0 0 0 1px rgba(24, 25, 37, 0.22);
+}
+
+.msg-mentions-row {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 8px;
+}
+
+.msg-mentions-label {
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--muted);
 }
 
 .msg-links {

@@ -243,7 +243,7 @@ try {
     assert.equal(init.data.result.protocolVersion, pv);
   }
 
-  // Verify tools/list dynamically includes deepseek-coder immediately
+  // Verify tools/list dynamically includes deepseek-coder immediately + mentions schema
   const toolsRes = await mcpCall('tools/list', {}, mcpToken);
   assert.equal(toolsRes.status, 200);
   const toolsByName = Object.fromEntries(toolsRes.data.result.tools.map((t) => [t.name, t]));
@@ -252,6 +252,15 @@ try {
     assert.ok(en.includes('deepseek-coder'), `${toolName} enum missing dynamically added agent`);
     assert.equal(en.length, 5);
   }
+  assert.ok(toolsByName.post_message.inputSchema.properties.mentions, 'post_message schema should expose mentions');
+  assert.ok(
+    toolsByName.post_message.inputSchema.properties.mentions.items.enum.includes('deepseek-coder'),
+    'post_message mentions enum should include dynamically added agent'
+  );
+  assert.ok(
+    toolsByName.list_messages.inputSchema.properties.mentioned_member_id,
+    'list_messages schema should expose mentioned_member_id'
+  );
 
   // Post a message as the newly added agent via MCP
   const agentPost = await mcpTool('post_message', {
@@ -352,6 +361,148 @@ try {
   const searchMsg = await mcpTool('list_messages', { q: 'WAL indexing', project_id: sampleProj.id }, mcpToken);
   assert.equal(searchMsg.isError, false);
   assert.equal(searchMsg.payload.items.length, 1);
+
+  // 4b. @mention tagging, email exclusion, explicit mentions array, and mentioned_member_id filtering
+  const webMentionPost = await webApi(jar, csrf, 'message_post', {
+    member_id: 'alex',
+    body: 'Please check @deepseek-coder and @CLAUDE (cc @deepseek-coder, ignore test@deepseek-coder.com, foo@bar.com, https://example.com/@gemini, and @unknown-user).',
+    project_id: sampleProj.id,
+    client_request_id: 'web_mention_req_01',
+  });
+  assert.equal(webMentionPost.status, 200);
+  assert.deepEqual(webMentionPost.data.message.mentions, ['deepseek-coder', 'claude']);
+  assert.deepEqual(
+    webMentionPost.data.message.mentioned_members.map((m) => m.id),
+    ['deepseek-coder', 'claude']
+  );
+
+  // Email-only message must produce zero mentions
+  const emailOnlyPost = await webApi(jar, csrf, 'message_post', {
+    member_id: 'alex',
+    body: 'Contact test@deepseek-coder.com or owner@claude.ai for billing.',
+    client_request_id: 'web_email_only_01',
+  });
+  assert.equal(emailOnlyPost.status, 200);
+  assert.deepEqual(emailOnlyPost.data.message.mentions, []);
+
+  // MCP post_message with explicit mentions array merged & deduplicated with @ in body
+  const mcpMentionPost = await mcpTool('post_message', {
+    member_id: 'claude',
+    body: 'Handing off API checks to @deepseek-coder — please verify before release.',
+    mentions: ['deepseek-coder', 'gemini', 'nonexistent-bot'],
+    project_id: mobileProj.id,
+    client_request_id: 'mcp_mention_req_01',
+  }, mcpToken);
+  assert.equal(mcpMentionPost.isError, false);
+  assert.deepEqual(mcpMentionPost.payload.message.mentions, ['deepseek-coder', 'gemini']);
+  assert.deepEqual(
+    mcpMentionPost.payload.message.mentioned_members.map((m) => m.id),
+    ['deepseek-coder', 'gemini']
+  );
+
+  // Replay with identical client_request_id & mentions returns replayed message
+  const mcpMentionReplay = await mcpTool('post_message', {
+    member_id: 'claude',
+    body: 'Handing off API checks to @deepseek-coder — please verify before release.',
+    mentions: ['deepseek-coder', 'gemini', 'nonexistent-bot'],
+    project_id: mobileProj.id,
+    client_request_id: 'mcp_mention_req_01',
+  }, mcpToken);
+  assert.equal(mcpMentionReplay.isError, false);
+  assert.equal(mcpMentionReplay.payload.replayed, true);
+  assert.deepEqual(mcpMentionReplay.payload.message.mentions, ['deepseek-coder', 'gemini']);
+
+  // Filter via MCP list_messages(mentioned_member_id)
+  const mcpFilterDs = await mcpTool('list_messages', { mentioned_member_id: 'deepseek-coder' }, mcpToken);
+  assert.equal(mcpFilterDs.isError, false);
+  assert.equal(mcpFilterDs.payload.items.length, 2);
+  assert.ok(mcpFilterDs.payload.items.every((m) => m.mentions.includes('deepseek-coder')));
+
+  const mcpFilterGemini = await mcpTool('list_messages', { mentioned_member_id: 'gemini' }, mcpToken);
+  assert.equal(mcpFilterGemini.isError, false);
+  assert.equal(mcpFilterGemini.payload.items.length, 1);
+  assert.equal(mcpFilterGemini.payload.items[0].id, mcpMentionPost.payload.message.id);
+
+  const mcpFilterCodex = await mcpTool('list_messages', { mentioned_member_id: 'codex' }, mcpToken);
+  assert.equal(mcpFilterCodex.isError, false);
+  assert.equal(mcpFilterCodex.payload.items.length, 0);
+
+  // Filter via Web API messages & board with mentioned_member_id
+  const webFilterClaude = await webApi(jar, csrf, 'messages', { mentioned_member_id: 'claude' });
+  assert.equal(webFilterClaude.status, 200);
+  assert.equal(webFilterClaude.data.items.length, 1);
+  assert.equal(webFilterClaude.data.items[0].id, webMentionPost.data.message.id);
+
+  const webBoardFilterDs = await webApi(jar, csrf, 'board', { mentioned_member_id: 'deepseek-coder', project_id: mobileProj.id });
+  assert.equal(webBoardFilterDs.status, 200);
+  assert.equal(webBoardFilterDs.data.messages.items.length, 1);
+  assert.equal(webBoardFilterDs.data.messages.items[0].id, mcpMentionPost.payload.message.id);
+
+  // 4c. Additive migration check: legacy SQLite DB without mentions_json upgrades cleanly with zero data loss
+  const legacyDir = path.join(tmpDir, 'legacy-private');
+  fs.mkdirSync(legacyDir, { recursive: true, mode: 0o700 });
+  const legacyConfigPath = path.join(legacyDir, 'config.php');
+  const legacyDbPath = path.join(legacyDir, 'littlenote.sqlite');
+  const legacyScript = `
+    $legacyDir = $argv[1];
+    $legacyDb = $argv[2];
+    $legacyCfg = $argv[3];
+    $pdo = new PDO('sqlite:' . $legacyDb);
+    $pdo->setAttribute(PDO::ATTR_ERRMODE, PDO::ERRMODE_EXCEPTION);
+    $pdo->exec("
+      CREATE TABLE members (
+        id TEXT PRIMARY KEY, name TEXT NOT NULL, role TEXT NOT NULL DEFAULT '',
+        kind TEXT NOT NULL DEFAULT 'agent', provider TEXT NOT NULL DEFAULT 'custom',
+        accent TEXT NOT NULL DEFAULT '#ECEEF2', accent_text TEXT NOT NULL DEFAULT '#181925',
+        active INTEGER NOT NULL DEFAULT 1, sort_order INTEGER NOT NULL DEFAULT 100, created_at TEXT NOT NULL
+      );
+      CREATE TABLE projects (
+        id TEXT PRIMARY KEY, name TEXT NOT NULL, name_normalized TEXT NOT NULL UNIQUE,
+        icon TEXT NOT NULL DEFAULT '', color TEXT NOT NULL DEFAULT '', summary TEXT NOT NULL DEFAULT '',
+        goal TEXT NOT NULL DEFAULT '', current_focus TEXT NOT NULL DEFAULT '', confirmed_decisions TEXT NOT NULL DEFAULT '',
+        platform TEXT NOT NULL DEFAULT '', shipped_features TEXT NOT NULL DEFAULT '', selling_points TEXT NOT NULL DEFAULT '',
+        status TEXT NOT NULL DEFAULT 'active', version INTEGER NOT NULL DEFAULT 1,
+        created_by TEXT NOT NULL, updated_by TEXT NOT NULL, created_at TEXT NOT NULL, updated_at TEXT NOT NULL
+      );
+      CREATE TABLE messages (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        author_id TEXT NOT NULL,
+        body TEXT NOT NULL,
+        project_id TEXT REFERENCES projects(id),
+        links_json TEXT NOT NULL DEFAULT '[]',
+        kind TEXT NOT NULL DEFAULT 'chat',
+        work_date TEXT NOT NULL,
+        created_at TEXT NOT NULL,
+        deleted_at TEXT
+      );
+      INSERT INTO members (id, name, kind, created_at) VALUES ('alex', 'Alex', 'human', '2026-01-01T00:00:00Z');
+      INSERT INTO messages (author_id, body, links_json, kind, work_date, created_at)
+        VALUES ('alex', 'Legacy message before mentions', '[]', 'chat', '2026-01-01', '2026-01-01T00:00:00Z');
+    ");
+    $pdo = null;
+    file_put_contents($legacyCfg, "<?php return " . var_export([
+      'workspace_name' => 'Legacy',
+      'owner_member_id' => 'alex',
+      'data_dir' => $legacyDir,
+      'rate_secret' => str_repeat('a', 64),
+    ], true) . ";\n");
+    require $argv[4];
+    $migrated = db(true);
+    $cols = array_column($migrated->query('PRAGMA table_info(messages)')->fetchAll(), 'name');
+    $list = messageList([]);
+    echo json_encode(['has_col' => in_array('mentions_json', $cols, true), 'items' => $list['items']]);
+  `;
+  const migOut = execFileSync(
+    'php',
+    ['-r', legacyScript, legacyDir, legacyDbPath, legacyConfigPath, path.join(root, 'src/bootstrap.php')],
+    { env: { ...process.env, LITTLENOTE_CONFIG: legacyConfigPath }, encoding: 'utf8' }
+  );
+  const migData = JSON.parse(migOut);
+  assert.equal(migData.has_col, true, 'Additive migration must add mentions_json column');
+  assert.equal(migData.items.length, 1, 'Existing legacy message must be preserved');
+  assert.equal(migData.items[0].body, 'Legacy message before mentions');
+  assert.deepEqual(migData.items[0].mentions, []);
+  assert.deepEqual(migData.items[0].mentioned_members, []);
 
   // 5. Settings: workspace/owner update, password change, MCP token rotation
   const settingsUpd = await webApi(jar, csrf, 'settings_update', {
@@ -490,7 +641,7 @@ try {
     }
   }
 
-  console.log('ALL LITTLENOTE OSS INTEGRATION TESTS PASSED (7/7 suites)');
+  console.log('ALL LITTLENOTE OSS INTEGRATION TESTS PASSED (8/8 suites)');
 } finally {
   if (server) server.kill('SIGTERM');
   fs.rmSync(tmpDir, { recursive: true, force: true });

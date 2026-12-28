@@ -867,7 +867,7 @@ function projectUpdate(array $in): array {
         $workDate = todayDate();
 
         query(
-            "INSERT INTO messages(author_id, body, project_id, links_json, kind, work_date, created_at) VALUES(?, ?, ?, '[]', 'card_update', ?, ?)",
+            "INSERT INTO messages(author_id, body, project_id, links_json, mentions_json, kind, work_date, created_at) VALUES(?, ?, ?, '[]', '[]', 'card_update', ?, ?)",
             [$memberId, $noticeBody, $projectId, $workDate, $now]
         );
         $noticeId = (int)$db->lastInsertId();
@@ -930,11 +930,76 @@ function normalizeLinks(array $in): array {
     return $clean;
 }
 
+function extractMentionsFromBody(string $body, array $knownMembers): array {
+    if ($body === '' || !str_contains($body, '@')) {
+        return [];
+    }
+    $found = [];
+    if (preg_match_all('/(?<![A-Za-z0-9._%+\-\/])@([A-Za-z0-9][A-Za-z0-9_-]{0,31})(?![A-Za-z0-9_-]|\.[A-Za-z0-9])/u', $body, $matches)) {
+        foreach ($matches[1] as $rawToken) {
+            $id = strtolower($rawToken);
+            if (isset($knownMembers[$id]) && !in_array($id, $found, true)) {
+                $found[] = $id;
+            }
+        }
+    }
+    return $found;
+}
+
+function normalizeMentions(array $in, string $body): array {
+    $knownMembers = membersAllMap();
+    $clean = extractMentionsFromBody($body, $knownMembers);
+
+    if (array_key_exists('mentions', $in) && $in['mentions'] !== null && $in['mentions'] !== '') {
+        if (!is_array($in['mentions'])) {
+            fail('Invalid mentions (must be an array of member IDs).');
+        }
+        foreach ($in['mentions'] as $item) {
+            if (!is_string($item)) {
+                fail('Each mention must be a string member_id.');
+            }
+            $id = preg_replace('/^@/', '', strtolower(trim($item))) ?? '';
+            if ($id !== '' && isset($knownMembers[$id]) && !in_array($id, $clean, true)) {
+                $clean[] = $id;
+            }
+        }
+    }
+
+    if (count($clean) > 20) {
+        $clean = array_slice($clean, 0, 20);
+    }
+    return $clean;
+}
+
+function sqliteSupportsJsonEach(PDO $db): bool {
+    static $supported = null;
+    if ($supported !== null) {
+        return $supported;
+    }
+    try {
+        $val = $db->query("SELECT value FROM json_each('[\"ok\"]') LIMIT 1")->fetchColumn();
+        $supported = ($val === 'ok');
+    } catch (Throwable) {
+        $supported = false;
+    }
+    return $supported;
+}
+
 function formatMessage(array $row, array $projectMap): array {
     $links = json_decode($row['links_json'] ?? '[]', true);
     if (!is_array($links)) {
         $links = [];
     }
+    $rawMentions = json_decode($row['mentions_json'] ?? '[]', true);
+    $mentions = [];
+    if (is_array($rawMentions)) {
+        foreach ($rawMentions as $m) {
+            if (is_string($m) && $m !== '' && !in_array($m, $mentions, true)) {
+                $mentions[] = $m;
+            }
+        }
+    }
+    $mentionedMembers = array_map(fn(string $mid) => memberPublic($mid), $mentions);
     $pid = $row['project_id'] ?: null;
     $pInfo = $pid !== null ? ($projectMap[$pid] ?? null) : null;
     return [
@@ -946,6 +1011,8 @@ function formatMessage(array $row, array $projectMap): array {
         'project_name' => $pid !== null ? ($pInfo['name'] ?? $pid) : null,
         'project_color' => $pid !== null ? ($pInfo['color'] ?? '') : '',
         'links' => $links,
+        'mentions' => $mentions,
+        'mentioned_members' => $mentionedMembers,
         'kind' => $row['kind'],
         'work_date' => $row['work_date'],
         'created_at' => $row['created_at'],
@@ -967,6 +1034,7 @@ function messagePost(array $in, bool $requireRequestKey = false): array {
     }
 
     $links = normalizeLinks($in);
+    $mentions = normalizeMentions($in, $body);
     $workDate = optionalDateField($in, 'work_date') ?? todayDate();
     $reqKey = requestKey($in, $requireRequestKey);
 
@@ -977,6 +1045,7 @@ function messagePost(array $in, bool $requireRequestKey = false): array {
             'body' => $body,
             'project_id' => $projectId,
             'links' => $links,
+            'mentions' => $mentions,
             'work_date' => $workDate,
         ], JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES),
         config()['rate_secret']
@@ -1001,9 +1070,10 @@ function messagePost(array $in, bool $requireRequestKey = false): array {
     try {
         $now = now();
         $linksJson = json_encode($links, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
+        $mentionsJson = json_encode($mentions, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
         query(
-            "INSERT INTO messages(author_id, body, project_id, links_json, kind, work_date, created_at) VALUES(?, ?, ?, ?, 'chat', ?, ?)",
-            [$memberId, $body, $projectId, $linksJson, $workDate, $now]
+            "INSERT INTO messages(author_id, body, project_id, links_json, mentions_json, kind, work_date, created_at) VALUES(?, ?, ?, ?, ?, 'chat', ?, ?)",
+            [$memberId, $body, $projectId, $linksJson, $mentionsJson, $workDate, $now]
         );
         $id = (int)$db->lastInsertId();
         $row = query('SELECT * FROM messages WHERE id = ?', [$id])->fetch();
@@ -1029,6 +1099,7 @@ function messagePost(array $in, bool $requireRequestKey = false): array {
 function messageList(array $in): array {
     $q = textField($in, 'q', 200, false);
     $memberId = textField($in, 'member_id', 60, false);
+    $mentionedMemberId = strtolower(textField($in, 'mentioned_member_id', 60, false));
     $projectId = textField($in, 'project_id', 60, false);
     $dateFrom = optionalDateField($in, 'date_from');
     $dateTo = optionalDateField($in, 'date_to');
@@ -1057,6 +1128,17 @@ function messageList(array $in): array {
     if ($memberId !== '') {
         $where[] = 'author_id = ?';
         $args[] = $memberId;
+    }
+    if ($mentionedMemberId !== '') {
+        if (sqliteSupportsJsonEach(db())) {
+            $where[] = 'EXISTS (SELECT 1 FROM json_each(messages.mentions_json) WHERE value = ?)';
+            $args[] = $mentionedMemberId;
+        } else {
+            $encoded = json_encode($mentionedMemberId, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
+            $like = '%' . str_replace(['\\', '%', '_'], ['\\\\', '\\%', '\\_'], (string)$encoded) . '%';
+            $where[] = "mentions_json LIKE ? ESCAPE '\\'";
+            $args[] = $like;
+        }
     }
     if ($projectId !== '') {
         $where[] = 'project_id = ?';

@@ -73,7 +73,8 @@
       feed_meta_all: 'Sorted by newest · {n} shown',
       feed_empty_filtered: 'No messages match your current filters.',
       feed_empty: 'No updates yet. Post the first message above.',
-      composer_placeholder: "Share an update, confirmed decision, or today's progress…",
+      composer_placeholder: "Share an update, confirmed decision, or today's progress… (type @ to mention)",
+      composer_mention_aria: 'Mention a member',
       composer_project_aria: 'Related project',
       composer_no_project: 'No project',
       composer_archived_group: 'Archived',
@@ -85,6 +86,10 @@
       filter_search_placeholder: 'Search keywords or URLs…',
       filter_member_aria: 'Filter by member',
       filter_all_members: 'All members',
+      filter_mention_aria: 'Filter by mentioned member',
+      filter_all_mentions: 'Mentioning: Any',
+      mention_chip_title: 'Filter feed for messages mentioning {name} (@{id})',
+      msg_mentions_label: 'Mentions',
       filter_project_aria: 'Filter by project',
       filter_all_projects: 'All projects',
       filter_date_from: 'From date',
@@ -296,7 +301,8 @@
       feed_meta_all: '按提交时间排列 · 共显示 {n} 条',
       feed_empty_filtered: '没有符合当前筛选条件的消息。',
       feed_empty: '还没有动态，发第一条消息吧。',
-      composer_placeholder: '同步一条进展、决策提议或今天的工作结果…',
+      composer_placeholder: '同步一条进展、决策提议或今天的工作结果…（输入 @ 可提及成员）',
+      composer_mention_aria: '提及成员',
       composer_project_aria: '关联项目',
       composer_no_project: '不关联项目',
       composer_archived_group: '已归档',
@@ -308,6 +314,10 @@
       filter_search_placeholder: '搜索关键词或链接…',
       filter_member_aria: '按成员筛选',
       filter_all_members: '全部成员',
+      filter_mention_aria: '按被提及成员筛选',
+      filter_all_mentions: '提到：全部',
+      mention_chip_title: '筛选提到 {name} (@{id}) 的动态',
+      msg_mentions_label: '提到',
       filter_project_aria: '按项目筛选',
       filter_all_projects: '全部项目',
       filter_date_from: '起始工作日期',
@@ -492,6 +502,7 @@
     filters: {
       q: '',
       member_id: '',
+      mentioned_member_id: '',
       project_id: '',
       date_from: '',
       date_to: '',
@@ -703,10 +714,16 @@
     softSelects.forEach((inst) => inst.sync());
   }
 
-  document.addEventListener('click', () => closeAllSoftSelects());
+  document.addEventListener('click', (e) => {
+    closeAllSoftSelects();
+    if (!e.target.closest('.composer-input-wrap')) {
+      closeMentionPopover();
+    }
+  });
   document.addEventListener('keydown', (e) => {
     if (e.key === 'Escape') {
       closeAllSoftSelects();
+      closeMentionPopover();
       document.querySelectorAll('.modal-backdrop:not(.hidden)').forEach((m) => m.classList.add('hidden'));
     }
   });
@@ -916,7 +933,220 @@
       sel.appendChild(opt);
     });
     sel.value = prev;
+
+    const mentionSel = $('filter-mention');
+    if (mentionSel) {
+      const prevMention = mentionSel.value;
+      mentionSel.innerHTML = `<option value="">${t('filter_all_mentions')}</option>`;
+      state.members.forEach((m) => {
+        const opt = document.createElement('option');
+        opt.value = m.id;
+        opt.textContent = `@${m.id} · ${m.name}${m.active ? '' : ' · ' + t('badge_inactive')}`;
+        mentionSel.appendChild(opt);
+      });
+      mentionSel.value = prevMention;
+    }
+
     syncAllSoftSelects();
+  }
+
+  const mentionMenu = {
+    open: false,
+    startIndex: -1,
+    query: '',
+    items: [],
+    activeIndex: 0,
+  };
+
+  function closeMentionPopover() {
+    mentionMenu.open = false;
+    mentionMenu.startIndex = -1;
+    mentionMenu.query = '';
+    mentionMenu.items = [];
+    mentionMenu.activeIndex = 0;
+    const pop = $('mention-popover');
+    if (pop) {
+      pop.classList.add('hidden');
+      pop.innerHTML = '';
+    }
+  }
+
+  function getMentionCandidates(query) {
+    const q = (query || '').toLowerCase();
+    const active = state.members.filter((m) => m.active);
+    if (!q) return active;
+    const matched = active.filter((m) =>
+      m.id.toLowerCase().includes(q) ||
+      (m.name || '').toLowerCase().includes(q) ||
+      (m.role || '').toLowerCase().includes(q)
+    );
+    matched.sort((a, b) => {
+      const aPrefix = a.id.toLowerCase().startsWith(q) || (a.name || '').toLowerCase().startsWith(q) ? 0 : 1;
+      const bPrefix = b.id.toLowerCase().startsWith(q) || (b.name || '').toLowerCase().startsWith(q) ? 0 : 1;
+      return aPrefix - bPrefix;
+    });
+    return matched;
+  }
+
+  function insertMention(member) {
+    const ta = $('composer-body');
+    if (!ta || mentionMenu.startIndex < 0) return;
+    const caret = ta.selectionStart ?? ta.value.length;
+    const before = ta.value.slice(0, mentionMenu.startIndex);
+    const after = ta.value.slice(caret);
+    const inserted = `@${member.id} `;
+    ta.value = before + inserted + after;
+    const nextPos = before.length + inserted.length;
+    ta.focus();
+    ta.setSelectionRange(nextPos, nextPos);
+    state.composerRequestId = '';
+    closeMentionPopover();
+  }
+
+  function renderMentionPopover() {
+    const pop = $('mention-popover');
+    if (!pop) return;
+    pop.innerHTML = '';
+    if (!mentionMenu.open || mentionMenu.items.length === 0) {
+      pop.classList.add('hidden');
+      return;
+    }
+    mentionMenu.items.forEach((m, idx) => {
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = `mention-option${idx === mentionMenu.activeIndex ? ' is-active' : ''}`;
+      btn.setAttribute('role', 'option');
+      btn.setAttribute('aria-selected', idx === mentionMenu.activeIndex ? 'true' : 'false');
+      btn.dataset.memberId = m.id;
+      btn.appendChild(createAvatarEl(m, 'sm'));
+
+      const main = document.createElement('span');
+      main.className = 'mention-option-main';
+      const top = document.createElement('span');
+      top.className = 'mention-option-top';
+      const nameEl = document.createElement('span');
+      nameEl.className = 'mention-option-name';
+      nameEl.textContent = m.name;
+      const idEl = document.createElement('span');
+      idEl.className = 'mention-option-id';
+      idEl.textContent = `@${m.id}`;
+      top.appendChild(nameEl);
+      top.appendChild(idEl);
+      main.appendChild(top);
+
+      if (m.role) {
+        const roleEl = document.createElement('span');
+        roleEl.className = 'mention-option-role';
+        roleEl.textContent = m.role;
+        main.appendChild(roleEl);
+      }
+
+      btn.appendChild(main);
+      btn.addEventListener('mousedown', (e) => {
+        e.preventDefault();
+        insertMention(m);
+      });
+      pop.appendChild(btn);
+    });
+    pop.classList.remove('hidden');
+    const activeEl = pop.querySelector('.mention-option.is-active');
+    if (activeEl && activeEl.scrollIntoView) {
+      activeEl.scrollIntoView({ block: 'nearest' });
+    }
+  }
+
+  function updateMentionAutocomplete() {
+    const ta = $('composer-body');
+    if (!ta) return;
+    const start = ta.selectionStart;
+    const end = ta.selectionEnd;
+    if (start !== end) {
+      closeMentionPopover();
+      return;
+    }
+    const before = ta.value.slice(0, start);
+    const match = before.match(/(?<![A-Za-z0-9._%+\-\/])@([A-Za-z0-9_-]*)$/);
+    if (!match) {
+      closeMentionPopover();
+      return;
+    }
+    const query = match[1] || '';
+    const candidates = getMentionCandidates(query);
+    if (candidates.length === 0) {
+      closeMentionPopover();
+      return;
+    }
+    mentionMenu.open = true;
+    mentionMenu.startIndex = start - match[0].length;
+    mentionMenu.query = query;
+    mentionMenu.items = candidates;
+    if (mentionMenu.activeIndex >= candidates.length) {
+      mentionMenu.activeIndex = 0;
+    }
+    renderMentionPopover();
+  }
+
+  async function filterByMentionedMember(memberId) {
+    state.filters.mentioned_member_id = memberId;
+    const mentionSel = $('filter-mention');
+    if (mentionSel) {
+      mentionSel.value = memberId;
+      syncAllSoftSelects();
+    }
+    if (state.view !== 'board') {
+      switchView('board');
+      setRailActive('chat');
+      $('chat-section').scrollIntoView({ behavior: 'smooth', block: 'start' });
+    }
+    await refreshMessagesOnly();
+  }
+
+  function createMentionChipEl(memberId, displayText, memberObj = null) {
+    const m = memberObj || state.membersById[memberId] || { id: memberId, name: memberId };
+    const chip = document.createElement('button');
+    chip.type = 'button';
+    chip.className = 'mention-chip';
+    chip.dataset.mentionId = memberId;
+    chip.textContent = displayText;
+    chip.title = t('mention_chip_title', { name: m.name || memberId, id: memberId });
+    if (m.accent) chip.style.background = m.accent;
+    if (m.accent_text) chip.style.color = m.accent_text;
+    chip.addEventListener('click', (e) => {
+      e.stopPropagation();
+      filterByMentionedMember(memberId);
+    });
+    return chip;
+  }
+
+  function renderMessageBodyWithMentions(bodyEl, bodyText, mentions, mentionedMap) {
+    const renderedInBody = new Set();
+    bodyEl.textContent = '';
+    if (!bodyText) return renderedInBody;
+    const mentionSet = new Set(Array.isArray(mentions) ? mentions.map((id) => String(id).toLowerCase()) : []);
+    if (mentionSet.size === 0 || !bodyText.includes('@')) {
+      bodyEl.textContent = bodyText;
+      return renderedInBody;
+    }
+    const rx = /(?<![A-Za-z0-9._%+\-\/])@([A-Za-z0-9][A-Za-z0-9_-]{0,31})(?![A-Za-z0-9_-]|\.[A-Za-z0-9])/g;
+    let lastIndex = 0;
+    let m;
+    while ((m = rx.exec(bodyText)) !== null) {
+      if (m.index > lastIndex) {
+        bodyEl.appendChild(document.createTextNode(bodyText.slice(lastIndex, m.index)));
+      }
+      const lowerId = m[1].toLowerCase();
+      if (mentionSet.has(lowerId)) {
+        renderedInBody.add(lowerId);
+        bodyEl.appendChild(createMentionChipEl(lowerId, m[0], mentionedMap[lowerId] || null));
+      } else {
+        bodyEl.appendChild(document.createTextNode(m[0]));
+      }
+      lastIndex = m.index + m[0].length;
+    }
+    if (lastIndex < bodyText.length) {
+      bodyEl.appendChild(document.createTextNode(bodyText.slice(lastIndex)));
+    }
+    return renderedInBody;
   }
 
   const PROJECT_COLORS = {
@@ -1245,10 +1475,33 @@
 
     main.appendChild(head);
 
+    const mentionedMap = {};
+    if (Array.isArray(msg.mentioned_members)) {
+      msg.mentioned_members.forEach((mm) => {
+        if (mm && mm.id) mentionedMap[mm.id] = mm;
+      });
+    }
+    const mentions = Array.isArray(msg.mentions) ? msg.mentions : [];
+
     const body = document.createElement('p');
     body.className = 'msg-body';
-    body.textContent = msg.body;
+    const renderedInBody = renderMessageBodyWithMentions(body, msg.body || '', mentions, mentionedMap);
     main.appendChild(body);
+
+    const extraMentions = mentions.filter((id) => !renderedInBody.has(String(id).toLowerCase()));
+    if (extraMentions.length > 0) {
+      const mentionsRow = document.createElement('div');
+      mentionsRow.className = 'msg-mentions-row';
+      const lbl = document.createElement('span');
+      lbl.className = 'msg-mentions-label';
+      lbl.textContent = t('msg_mentions_label');
+      mentionsRow.appendChild(lbl);
+      extraMentions.forEach((mid) => {
+        const lowerId = String(mid).toLowerCase();
+        mentionsRow.appendChild(createMentionChipEl(lowerId, `@${lowerId}`, mentionedMap[lowerId] || null));
+      });
+      main.appendChild(mentionsRow);
+    }
 
     if (Array.isArray(msg.links) && msg.links.length > 0) {
       const linksWrap = document.createElement('div');
@@ -1482,7 +1735,7 @@
         `- 你的成员 ID (member_id)：${agent.id}`,
         '',
         '协作规则：',
-        `你的 LittleNote 成员 ID 是 \`${agent.id}\`。开始项目工作前，先用 \`get_projects\` 读取对应的最新项目卡；需要背景时再用 \`list_messages\` 查历史。和 ${ownerName} 确认了长期有效的项目决策，就用 \`update_project\` 更新项目卡（带上 \`expected_version\`）并写明 \`change_summary\`。完成一次值得团队知道的工作后，用 \`post_message\` 发一条简明动态，按需关联对应项目，有结果链接就附上。计划中或执行失败的工作要标明状态。`,
+        `你的 LittleNote 成员 ID 是 \`${agent.id}\`。开始项目工作前，先用 \`get_projects\` 读取对应的最新项目卡；需要背景时再用 \`list_messages\` 查历史。开始工作时，先用 \`list_messages(mentioned_member_id: "${agent.id}")\` 查看提到你的交接或动态；发动态时也可以用 \`@member_id\` 提醒相关成员。和 ${ownerName} 确认了长期有效的项目决策，就用 \`update_project\` 更新项目卡（带上 \`expected_version\`）并写明 \`change_summary\`。完成一次值得团队知道的工作后，用 \`post_message\` 发一条简明动态，按需关联对应项目，有结果链接就附上。计划中或执行失败的工作要标明状态。`,
       ].join('\n');
     }
     return [
@@ -1492,7 +1745,7 @@
       `- Your member_id: ${agent.id}`,
       '',
       'Collaboration rules:',
-      `Your LittleNote member_id is \`${agent.id}\`. Before starting work on a project, read the latest project card with \`get_projects\`; search history with \`list_messages\` when you need background. When you confirm a long-term decision with ${ownerName}, update the project card with \`update_project\` (passing \`expected_version\`) and include a concise \`change_summary\`. After completing work worth sharing with the team, post a brief update via \`post_message\` (linking the relevant \`project_id\` and any result URLs). Always label planned or failed work clearly.`,
+      `Your LittleNote member_id is \`${agent.id}\`. Before starting work on a project, read the latest project card with \`get_projects\`; search history with \`list_messages\` when you need background. When starting work, check \`list_messages(mentioned_member_id: "${agent.id}")\` for handoffs or mentions, and tag teammates with \`@member_id\` when posting updates. When you confirm a long-term decision with ${ownerName}, update the project card with \`update_project\` (passing \`expected_version\`) and include a concise \`change_summary\`. After completing work worth sharing with the team, post a brief update via \`post_message\` (linking the relevant \`project_id\` and any result URLs). Always label planned or failed work clearly.`,
     ].join('\n');
   }
 
@@ -2034,6 +2287,7 @@
 
   async function handleComposerSubmit(e) {
     e.preventDefault();
+    closeMentionPopover();
     const errEl = $('composer-error');
     errEl.classList.add('hidden');
     const body = $('composer-body').value.trim();
@@ -2261,6 +2515,34 @@
     $('composer-form').addEventListener('submit', handleComposerSubmit);
     $('composer-body').addEventListener('input', () => {
       state.composerRequestId = '';
+      updateMentionAutocomplete();
+    });
+    $('composer-body').addEventListener('click', () => {
+      updateMentionAutocomplete();
+    });
+    $('composer-body').addEventListener('keyup', (e) => {
+      if (['ArrowUp', 'ArrowDown', 'Enter', 'Tab', 'Escape'].includes(e.key)) return;
+      updateMentionAutocomplete();
+    });
+    $('composer-body').addEventListener('keydown', (e) => {
+      if (!mentionMenu.open || mentionMenu.items.length === 0) return;
+      if (e.key === 'ArrowDown') {
+        e.preventDefault();
+        mentionMenu.activeIndex = (mentionMenu.activeIndex + 1) % mentionMenu.items.length;
+        renderMentionPopover();
+      } else if (e.key === 'ArrowUp') {
+        e.preventDefault();
+        mentionMenu.activeIndex = (mentionMenu.activeIndex - 1 + mentionMenu.items.length) % mentionMenu.items.length;
+        renderMentionPopover();
+      } else if (e.key === 'Enter' || e.key === 'Tab') {
+        e.preventDefault();
+        const chosen = mentionMenu.items[mentionMenu.activeIndex];
+        if (chosen) insertMention(chosen);
+      } else if (e.key === 'Escape') {
+        e.preventDefault();
+        e.stopPropagation();
+        closeMentionPopover();
+      }
     });
 
     let searchTimer = null;
@@ -2271,6 +2553,10 @@
     });
     $('filter-member').addEventListener('change', (e) => {
       state.filters.member_id = e.target.value;
+      refreshMessagesOnly();
+    });
+    $('filter-mention').addEventListener('change', (e) => {
+      state.filters.mentioned_member_id = e.target.value;
       refreshMessagesOnly();
     });
     $('filter-project').addEventListener('change', (e) => {
@@ -2295,9 +2581,10 @@
     });
 
     $('filter-reset-btn').addEventListener('click', () => {
-      state.filters = { q: '', member_id: '', project_id: '', date_from: '', date_to: '' };
+      state.filters = { q: '', member_id: '', mentioned_member_id: '', project_id: '', date_from: '', date_to: '' };
       $('filter-q').value = '';
       $('filter-member').value = '';
+      $('filter-mention').value = '';
       $('filter-project').value = '';
       $('filter-date-from').value = '';
       $('filter-date-to').value = '';
@@ -2617,6 +2904,7 @@
 
   enhanceSoftSelect($('composer-project'), false);
   enhanceSoftSelect($('filter-member'), false);
+  enhanceSoftSelect($('filter-mention'), false);
   enhanceSoftSelect($('filter-project'), false);
   enhanceSoftSelect($('calendar-project-filter'), true);
 
